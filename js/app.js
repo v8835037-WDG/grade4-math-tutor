@@ -17,7 +17,8 @@
     CUSTOM_QS: "ami_g4_custom_questions_v1",
     WRONGBOOK: "ami_g4_wrongbook_v1",
     STATS: "ami_g4_stats_v1",
-    THEME: "ami_g4_theme_v1"
+    THEME: "ami_g4_theme_v1",
+    FONT_SIZE: "ami_g4_fontsize_v1"
   };
 
   const PUBLISHER_UNITS = {
@@ -275,8 +276,10 @@
       state.solvedTotal = Number(stats.solvedTotal) || 0;
       const theme = localStorage.getItem(STORAGE_KEYS.THEME);
       if (theme === "dark") applyTheme("dark");
+      const savedFs = localStorage.getItem(STORAGE_KEYS.FONT_SIZE) || "large";
+      applyFontSize(savedFs);
     } catch (_) {
-      // Ignore storage failures in private mode
+      applyFontSize("large");
     }
     $("starCount").textContent = state.stars;
     $("solvedCount").textContent = state.solvedTotal;
@@ -294,6 +297,17 @@
     document.documentElement.setAttribute("data-theme", theme);
     $("themeToggleBtn").textContent = theme === "dark" ? "☀️ 淺色" : "🌙 深色";
     try { localStorage.setItem(STORAGE_KEYS.THEME, theme); } catch (_) {}
+  }
+
+  const FONT_SIZE_ORDER = ["large", "xlarge", "normal"];
+  const FONT_SIZE_LABELS = { normal: "標準", large: "大", xlarge: "特大" };
+
+  function applyFontSize(sizeKey) {
+    const valid = FONT_SIZE_LABELS[sizeKey] ? sizeKey : "large";
+    document.documentElement.setAttribute("data-font-size", valid);
+    const btn = $("fontSizeBtn");
+    if (btn) btn.textContent = `🔤 字體：${FONT_SIZE_LABELS[valid]}`;
+    try { localStorage.setItem(STORAGE_KEYS.FONT_SIZE, valid); } catch (_) {}
   }
 
   /* ---------------- Solver Dispatcher ---------------- */
@@ -407,8 +421,8 @@
     const u = getUnitMeta();
     $("activeGuardrails").innerHTML = u.guardrails.map(g => `
       <div class="list-item" style="flex-direction:column;gap:3px">
-        <div style="font-size:12px;font-weight:800"><span style="color:var(--success)">✓</span> ${S.escapeHtml(g.title)}</div>
-        <div style="font-size:12px;color:var(--text-muted)">${S.escapeHtml(g.desc)}</div>
+        <div style="font-size:0.86rem;font-weight:800"><span style="color:var(--success)">✓</span> ${S.escapeHtml(g.title)}</div>
+        <div style="font-size:0.86rem;color:var(--text-muted)">${S.escapeHtml(g.desc)}</div>
       </div>
     `).join("");
 
@@ -451,11 +465,11 @@
       return `
         <div class="list-item">
           <div style="min-width:0;flex:1">
-            <div style="font-size:12px;font-weight:800">
+            <div style="font-size:0.86rem;font-weight:800">
               <span class="pill-badge" style="margin-right:4px">${u.label}</span>
               ${S.escapeHtml(q.title)}
             </div>
-            <div style="font-size:12px;color:var(--text-muted);margin-top:2px">${S.escapeHtml(q.story)}</div>
+            <div style="font-size:0.86rem;color:var(--text-muted);margin-top:2px">${S.escapeHtml(q.story)}</div>
           </div>
           <div style="display:flex;gap:4px;flex-shrink:0">
             <button data-play-custom="${idx}" class="btn btn-sm btn-primary">練習</button>
@@ -498,12 +512,12 @@
       return `
         <div class="list-item">
           <div style="min-width:0;flex:1">
-            <div style="font-size:12px;font-weight:800">
+            <div style="font-size:0.86rem;font-weight:800">
               <span class="pill-badge" style="margin-right:4px">${u.label}</span>
               ${S.escapeHtml(item.problem.title)}
             </div>
-            <div style="font-size:12px;color:var(--text-muted);margin-top:2px">${S.escapeHtml(item.problem.story)}</div>
-            <div style="font-size:12px;color:var(--error);margin-top:3px">上次易錯輸入：${S.escapeHtml(item.lastMistake)}（累計 ${item.count} 次）</div>
+            <div style="font-size:0.86rem;color:var(--text-muted);margin-top:2px">${S.escapeHtml(item.problem.story)}</div>
+            <div style="font-size:0.86rem;color:var(--error);margin-top:3px">上次易錯輸入：${S.escapeHtml(item.lastMistake)}（累計 ${item.count} 次）</div>
           </div>
           <div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0">
             <button data-retry-wrong="${idx}" class="btn btn-sm btn-primary">重練</button>
@@ -1047,6 +1061,12 @@
       state.publisher = e.target.value;
       updateBannerAndProgress();
       addTrace("切換版本", e.target.options[e.target.selectedIndex].text);
+    });
+
+    $("fontSizeBtn").addEventListener("click", () => {
+      const cur = document.documentElement.getAttribute("data-font-size") || "large";
+      const next = FONT_SIZE_ORDER[(FONT_SIZE_ORDER.indexOf(cur) + 1) % FONT_SIZE_ORDER.length];
+      applyFontSize(next);
     });
 
     $("themeToggleBtn").addEventListener("click", () => {

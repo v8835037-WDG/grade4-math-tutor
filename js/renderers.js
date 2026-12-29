@@ -29,7 +29,7 @@
     const stepsToShow = revealCount === null ? solved.steps : solved.steps.slice(0, revealCount);
     const rowsHtml = stepsToShow.map((st, idx) => `
       <div class="mixed-row">
-        <div class="math-mono" style="font-size:14px">
+        <div class="math-mono" style="font-size:1rem">
           ${idx === 0
             ? `<span style="display:inline-block;width:20px"></span>`
             : `<span style="display:inline-block;width:20px;font-weight:800;color:var(--primary)">=</span>`}
@@ -40,10 +40,10 @@
     `).join("");
 
     const finalRow = (revealCount === null || revealCount >= solved.steps.length)
-      ? `<div class="math-mono" style="padding-top:6px;font-size:15px;font-weight:800;color:var(--success)">
+      ? `<div class="math-mono" style="padding-top:6px;font-size:1.08rem;font-weight:800;color:var(--success)">
            <span style="display:inline-block;width:20px;color:var(--primary)">=</span>${solved.answer}
          </div>`
-      : `<div class="math-mono" style="padding-top:6px;font-size:14px;color:var(--text-muted)">
+      : `<div class="math-mono" style="padding-top:6px;font-size:1rem;color:var(--text-muted)">
            <span style="display:inline-block;width:20px;color:var(--primary)">=</span>${stepsToShow.length ? escapeHtml(stepsToShow[stepsToShow.length - 1].exprAfterPlain) : escapeHtml(solved.original)}
          </div>`;
 
@@ -115,7 +115,7 @@
           <span class="math-mono" style="color:var(--primary)">${escapeHtml(solved.horizontal)}</span>
         </div>
         <div class="tb-inner">
-          <div class="math-mono" style="display:inline-flex;align-items:flex-start;font-size:15px">
+          <div class="math-mono" style="display:inline-flex;align-items:flex-start;font-size:1.08rem">
             <div style="padding:22px 8px 0 0;font-weight:800;text-align:right;min-width:36px">${divisorHtml}</div>
             <div>
               <div style="padding-left:4px;line-height:1.25">${qRow}</div>
@@ -124,7 +124,7 @@
             </div>
           </div>
         </div>
-        ${solved.estTip ? `<div style="font-size:12px;color:var(--text-muted)">💡 <b>試商小幫手：</b>${escapeHtml(solved.estTip)}</div>` : ""}
+        ${solved.estTip ? `<div style="font-size:0.86rem;color:var(--text-muted)">💡 <b>試商小幫手：</b>${escapeHtml(solved.estTip)}</div>` : ""}
         ${zeroTip}
         <div class="callout callout-ok" style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px">
           <span>✅ 驗算（商 × 除數 + 餘數）：<b class="math-mono">${escapeHtml(solved.verifyFormula)}</b></span>
@@ -164,7 +164,7 @@
 
   function renderFractionCard(solved) {
     const stepsHtml = solved.steps.map(s => `
-      <div class="tb-inner" style="font-size:12px">
+      <div class="tb-inner" style="font-size:0.86rem">
         <div style="font-weight:800;color:var(--primary);margin-bottom:2px">${escapeHtml(s.label)}</div>
         <div>${escapeHtml(s.summary)} → ${fmtFracHtml(s.w, s.n, s.d)}</div>
       </div>
@@ -177,7 +177,7 @@
           <span class="math-mono" style="color:var(--text-muted)">${solved.standardCode}</span>
         </div>
         <div class="tb-inner" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">
-          <div style="font-size:15px">
+          <div style="font-size:1.08rem">
             ${fmtFracHtml(solved.w1, solved.n1, solved.den)}
             <span style="margin:0 6px;font-weight:800">${solved.op}</span>
             ${fmtFracHtml(solved.w2, solved.n2, solved.den)}
@@ -210,12 +210,12 @@
             <span class="math-mono" style="color:var(--text-muted)">${solved.standardCode}</span>
           </div>
           <div class="tb-inner" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px">
-            <div class="math-mono" style="font-size:16px;text-align:right;border-right:2px dashed var(--primary);padding-right:8px">
+            <div class="math-mono" style="font-size:1.15rem;text-align:right;border-right:2px dashed var(--primary);padding-right:8px">
               <div>${escapeHtml(solved.a)}</div>
               <div style="border-bottom:2px solid var(--text);padding-bottom:2px"><span style="margin-right:10px;color:var(--text-muted)">×</span>${escapeHtml(solved.b)}</div>
               <div style="padding-top:3px;font-weight:800;color:var(--success)">${escapeHtml(solved.fullResult)}</div>
             </div>
-            <div style="font-size:12px;flex:1;min-width:160px;display:flex;flex-direction:column;gap:3px">
+            <div style="font-size:0.86rem;flex:1;min-width:160px;display:flex;flex-direction:column;gap:3px">
               <div style="font-weight:800">對位重點（跟加減法不同！）：</div>
               <div style="color:var(--text-muted)">1. 乘法直式看<b>右側虛線</b>靠右對齊。</div>
               <div style="color:var(--text-muted)">2. 算完從右往左數 <b>${solved.decPlaces} 位</b>點上小數點。</div>
@@ -237,7 +237,7 @@
           <span class="math-mono" style="color:var(--text-muted)">${solved.standardCode}</span>
         </div>
         <div class="tb-inner" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px">
-          <table class="math-mono" style="font-size:16px;border-collapse:collapse">
+          <table class="math-mono" style="font-size:1.15rem;border-collapse:collapse">
             <tr>
               <td style="padding-right:8px"></td>
               <td style="text-align:right;font-weight:700">${escapeHtml(intA)}</td>
@@ -257,7 +257,7 @@
               <td style="text-align:left;font-weight:800;color:var(--success);padding-top:4px">${escapeHtml(fracR)}</td>
             </tr>
           </table>
-          <div style="font-size:12px;flex:1;min-width:160px;display:flex;flex-direction:column;gap:3px">
+          <div style="font-size:0.86rem;flex:1;min-width:160px;display:flex;flex-direction:column;gap:3px">
             <div style="font-weight:800">小數點對齊檢查：</div>
             <div style="color:var(--text-muted)">• 紅色虛線把所有小數點排成一直線。</div>
             ${solved.paddedA || solved.paddedB ? `<div style="color:var(--accent);font-weight:700">• 藍色數字是自動補上的 0（整齊對位）！</div>` : ""}
@@ -271,15 +271,15 @@
   // 5. 時間 60 進位直式卡片
   function renderTimeCard(solved) {
     const borrowHint = solved.borrowed
-      ? `<div class="math-mono" style="font-size:12px;color:var(--error);font-weight:800;display:flex;justify-content:center;gap:42px;padding-bottom:2px">
+      ? `<div class="math-mono" style="font-size:0.86rem;color:var(--error);font-weight:800;display:flex;justify-content:center;gap:42px;padding-bottom:2px">
            <span>${solved.h1 - 1}</span><span>+60</span>
          </div>`
       : "";
     const carryRow = solved.carried
-      ? `<tr style="color:var(--text-muted);font-size:13px">
+      ? `<tr style="color:var(--text-muted);font-size:0.94rem">
            <td></td>
            <td style="text-align:center;padding:3px 0">${solved.h1 + solved.h2}</td>
-           <td style="text-align:center;padding:3px 0">${solved.rawSumM} <span style="font-size:12px;color:var(--primary)">(滿60進1)</span></td>
+           <td style="text-align:center;padding:3px 0">${solved.rawSumM} <span style="font-size:0.86rem;color:var(--primary)">(滿60進1)</span></td>
          </tr>`
       : "";
 
@@ -291,9 +291,9 @@
         </div>
         <div class="tb-inner">
           ${borrowHint}
-          <table class="math-mono" style="width:100%;max-width:250px;margin:0 auto;font-size:15px;border-collapse:collapse">
+          <table class="math-mono" style="width:100%;max-width:250px;margin:0 auto;font-size:1.08rem;border-collapse:collapse">
             <thead>
-              <tr style="font-size:12px;color:var(--text-muted);border-bottom:1px solid var(--border)">
+              <tr style="font-size:0.86rem;color:var(--text-muted);border-bottom:1px solid var(--border)">
                 <th style="width:28px"></th>
                 <th style="padding:4px;text-align:center">時</th>
                 <th style="padding:4px;text-align:center">分</th>
@@ -319,7 +319,7 @@
             </tbody>
           </table>
         </div>
-        <div style="font-size:12px;color:var(--text-muted)">
+        <div style="font-size:0.86rem;color:var(--text-muted)">
           ${solved.borrowed
             ? `💡 借 1 小時 = 借 <b>60 分</b>（不是 10！），先算 ${solved.m1} + 60 - ${solved.m2} = ${solved.resM} 分。`
             : solved.carried
@@ -337,7 +337,7 @@
     const targetIdx = { 10000: 3, 1000: 4, 100: 5, 10: 6 }[solved.placeUnit] ?? -1;
 
     const thCells = labels.map((l, i) => `
-      <th style="padding:3px 5px;font-size:12px;border:1px solid var(--border);background:${i < 4 ? "var(--secondary)" : "var(--surface-alt)"};color:${i === targetIdx ? "var(--primary)" : "var(--text-muted)"}">${l}</th>
+      <th style="padding:3px 5px;font-size:0.86rem;border:1px solid var(--border);background:${i < 4 ? "var(--secondary)" : "var(--surface-alt)"};color:${i === targetIdx ? "var(--primary)" : "var(--text-muted)"}">${l}</th>
     `).join("");
 
     const tdCells = s.split("").map((ch, i) => `
@@ -351,11 +351,11 @@
           <span class="math-mono" style="color:var(--primary)">${escapeHtml(solved.formula)}</span>
         </div>
         <div class="tb-inner">
-          <table class="math-mono" style="width:100%;border-collapse:collapse;font-size:14px">
+          <table class="math-mono" style="width:100%;border-collapse:collapse;font-size:1rem">
             <thead>
               <tr>
-                <th colspan="4" style="font-size:12px;padding:2px;color:var(--secondary-fg)">萬級</th>
-                <th colspan="4" style="font-size:12px;padding:2px;color:var(--text-muted)">個級</th>
+                <th colspan="4" style="font-size:0.86rem;padding:2px;color:var(--secondary-fg)">萬級</th>
+                <th colspan="4" style="font-size:0.86rem;padding:2px;color:var(--text-muted)">個級</th>
               </tr>
               <tr>${thCells}</tr>
             </thead>
@@ -405,7 +405,7 @@
             <text x="${35 + scaleW / 2}" y="18" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">長 ${solved.width} ${solved.unit}</text>
             <text x="${43 + scaleW}" y="${26 + scaleH / 2 + 4}" text-anchor="start" font-size="12" font-weight="700" fill="var(--text)">寬 ${solved.height} ${solved.unit}</text>
           </svg>
-          <div style="font-size:12px;flex:1;min-width:170px;display:flex;flex-direction:column;gap:6px">
+          <div style="font-size:0.86rem;flex:1;min-width:170px;display:flex;flex-direction:column;gap:6px">
             <div style="padding:6px 8px;border-radius:8px;border:1px solid var(--primary);background:var(--secondary)">
               <b>🟠 周長（外框繞一圈）：</b><br>
               <span class="math-mono" style="font-weight:800">${escapeHtml(solved.periFormula)}</span>
@@ -485,8 +485,8 @@
         </div>
         <div class="tb-inner" style="display:flex;flex-wrap:wrap;align-items:center;gap:14px">
           ${svgHtml}
-          <div style="font-size:12px;flex:1;min-width:155px;line-height:1.6">
-            <div style="font-weight:800;font-size:14px;color:var(--success);margin-bottom:4px" class="math-mono">${escapeHtml(solved.formula)}</div>
+          <div style="font-size:0.86rem;flex:1;min-width:155px;line-height:1.6">
+            <div style="font-weight:800;font-size:1rem;color:var(--success);margin-bottom:4px" class="math-mono">${escapeHtml(solved.formula)}</div>
             <div>${escapeHtml(solved.explanation)}</div>
           </div>
         </div>
