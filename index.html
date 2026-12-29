@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-font-size="large">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>阿米數學學伴｜台灣 108 課綱國小四年級數學教學機器人</title>
-  <meta name="description" content="符合台灣 108 課綱國小四年級現場教法的互動數學教學機器人，支援八大單元、無限隨機出題、課本直式視覺化與題庫 JSON 更新。" />
+  <meta name="description" content="符合台灣 108 課綱國小四年級現場教法的互動數學教學機器人，支援八大單元、無限隨機出題、課本直式視覺化與跨電腦帳號同步。" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -14,7 +14,7 @@
       <div class="header-row">
         <div class="brand">
           <div class="mascot-badge" aria-hidden="true">
-            <svg viewBox="0 0 64 64" width="38" height="38">
+            <svg viewBox="0 0 64 64" width="42" height="42">
               <circle cx="32" cy="34" r="22" fill="var(--primary)" opacity="0.16"/>
               <path d="M16 26 C16 14, 48 14, 48 26 L50 44 C50 52, 42 56, 32 56 C22 56, 14 52, 14 44 Z" fill="var(--primary)"/>
               <path d="M18 16 L24 22 L15 24 Z" fill="var(--primary)"/>
@@ -32,7 +32,7 @@
               <h1>阿米數學學伴</h1>
               <span class="pill-badge">台灣 108 課綱・小四八大單元</span>
             </div>
-            <p class="brand-sub">符合小學現場教法（逐次減項・直式除法・帶分數借 1・小數對位・60 進位・概數・面積・角度）＋ 無限出題與題庫更新</p>
+            <p class="brand-sub">符合小學現場教法（逐次減項・直式除法・帶分數借 1・小數對位・60 進位・概數・面積・角度）＋ 無限出題與帳號雲端同步</p>
           </div>
         </div>
 
@@ -57,11 +57,27 @@
             <strong id="eyeTimer" class="math-mono">00:00</strong>
           </div>
 
-          <button id="fontSizeBtn" class="btn" title="切換字體大小（標準／大／特大）">🔤 字體：大</button>
+          <button id="fontSizeBtn" class="btn" title="切換字體大小（大／特大／標準）">🔤 字體：大</button>
           <button id="themeToggleBtn" class="btn" title="切換淺色／深色主題">🌙 深色</button>
+
+          <!-- Account Sign-In / Signed-In Bar -->
+          <div id="authSignedOutBox" style="display:inline-flex;align-items:center;gap:6px">
+            <button id="signInBtn" class="btn btn-primary" title="使用 Google 帳號登入，跨電腦同步題庫、錯題本與學習紀錄">
+              🔐 使用 Google 登入
+            </button>
+          </div>
+          <div id="authSignedInBox" class="control-chip hidden">
+            <span id="userAccountLabel" style="font-weight:700;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+            <span style="color:var(--success);font-weight:700">● 已同步</span>
+            <button id="signOutBtn" class="btn btn-sm" style="padding:2px 8px">登出</button>
+          </div>
+
           <button id="toggleInspectorBtn" class="btn btn-secondary mobile-only">題庫 / 算式工坊</button>
         </div>
       </div>
+
+      <!-- Auth Notice / Popup Fallback Banner -->
+      <div id="authAlertBanner" class="callout callout-warn hidden" role="alert"></div>
 
       <!-- Units & Mode Bar -->
       <div class="nav-strip">
@@ -136,7 +152,7 @@
             </div>
             <div class="stat-card">
               <div id="bankCustomCount" class="stat-val math-mono">0</div>
-              <div class="stat-lbl">自訂擴充題數</div>
+              <div class="stat-lbl">我的雲端自訂題</div>
             </div>
             <div class="stat-card">
               <div class="stat-val math-mono">∞</div>
@@ -147,7 +163,7 @@
           <!-- Quick Add Form -->
           <div class="form-box">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-              <strong style="font-size:0.94rem">➕ 快速新增練習題（免改程式碼）</strong>
+              <strong style="font-size:0.94rem">➕ 快速新增練習題（自動同步到你的帳號）</strong>
               <select id="addModeSelect" class="field-select" style="width:auto;padding:4px 8px;font-size:0.86rem">
                 <option value="auto-mixed">自動拆解四則算式（推薦）</option>
                 <option value="manual">自訂任意單元題目</option>
@@ -157,17 +173,17 @@
             <div id="addFormAutoMixed" style="display:flex;flex-direction:column;gap:8px">
               <div class="field-group">
                 <label class="field-label" for="addAutoTitle">題目標題</label>
-                <input id="addAutoTitle" class="field-input" placeholder="例如：買珍奶找零錢" />
+                <input id="addAutoTitle" class="field-input" placeholder="例如：買珍奶找零錢" maxlength="120" />
               </div>
               <div class="field-group">
                 <label class="field-label" for="addAutoStory">應用題情境（選填）</label>
-                <textarea id="addAutoStory" class="field-textarea" rows="2" placeholder="例如：小明帶 200 元買 3 杯每杯 45 元的珍奶，還剩多少元？"></textarea>
+                <textarea id="addAutoStory" class="field-textarea" rows="2" placeholder="例如：小明帶 200 元買 3 杯每杯 45 元的珍奶，還剩多少元？" maxlength="600"></textarea>
               </div>
               <div class="field-group">
                 <label class="field-label" for="addAutoExpr">標準四則算式（系統自動拆解成逐次減項多步驟引導！）</label>
-                <input id="addAutoExpr" class="field-input math-mono" placeholder="例如：200 - 45 × 3 或 (36 + 24) ÷ 5" />
+                <input id="addAutoExpr" class="field-input math-mono" placeholder="例如：200 - 45 × 3 或 (36 + 24) ÷ 5" maxlength="120" />
               </div>
-              <button id="addAutoBtn" class="btn btn-primary">✨ 自動產生引導步驟並加入練習</button>
+              <button id="addAutoBtn" class="btn btn-primary">✨ 產生引導步驟並存入我的帳號</button>
             </div>
 
             <div id="addFormManual" class="hidden" style="display:flex;flex-direction:column;gap:8px">
@@ -182,26 +198,26 @@
                   <option value="area">周長與面積</option>
                   <option value="angle">角度與旋轉角</option>
                 </select>
-                <input id="addManTitle" class="field-input" style="flex:1.4" placeholder="題目標題" />
+                <input id="addManTitle" class="field-input" style="flex:1.4" placeholder="題目標題" maxlength="120" />
               </div>
-              <textarea id="addManStory" class="field-textarea" rows="2" placeholder="輸入題目內容（例如：一個正方形邊長 9 公分，周長是多少公分？）"></textarea>
+              <textarea id="addManStory" class="field-textarea" rows="2" placeholder="輸入題目內容（例如：一個正方形邊長 9 公分，周長是多少公分？）" maxlength="600"></textarea>
               <div class="inline-fields">
-                <input id="addManAns" class="field-input" style="flex:1" placeholder="正確答案（如 36）" />
-                <input id="addManW1" class="field-input" style="flex:1" placeholder="干擾選項 1（如 81）" />
-                <input id="addManW2" class="field-input" style="flex:1" placeholder="干擾選項 2（如 18）" />
+                <input id="addManAns" class="field-input" style="flex:1" placeholder="正確答案（如 36）" maxlength="80" />
+                <input id="addManW1" class="field-input" style="flex:1" placeholder="干擾選項 1（如 81）" maxlength="80" />
+                <input id="addManW2" class="field-input" style="flex:1" placeholder="干擾選項 2（如 18）" maxlength="80" />
               </div>
-              <input id="addManHint" class="field-input" placeholder="L1 引導提示（例如：正方形有 4 條一樣長的邊喔！）" />
-              <button id="addManBtn" class="btn btn-primary">➕ 加入本單元題庫</button>
+              <input id="addManHint" class="field-input" placeholder="L1 引導提示（例如：正方形有 4 條一樣長的邊喔！）" maxlength="200" />
+              <button id="addManBtn" class="btn btn-primary">➕ 存入我的帳號題庫</button>
             </div>
 
             <div id="addFormFeedback"></div>
           </div>
 
-          <!-- JSON Sync / Import / Export (for GitHub updates!) -->
+          <!-- JSON Import / Export -->
           <div class="form-box">
-            <strong style="font-size:0.94rem">🔄 題庫 JSON 同步與更新（配合 GitHub 使用）</strong>
+            <strong style="font-size:0.94rem">🔄 題庫 JSON 備份與批次匯入</strong>
             <p style="margin:0;font-size:0.86rem;color:var(--text-muted)">
-              編輯 GitHub 倉庫中的 <code class="inline-code">data/questions.json</code> 後，網頁會自動載入最新題型；你也可以在這裡匯出、匯入或從雲端網址即時更新題庫。
+              登入 Google 帳號後，你在任何電腦新增或匯入的題目都會自動同步；也可以匯出 JSON 備份檔分享給其他老師。
             </p>
             <div style="display:flex;flex-wrap:wrap;gap:6px">
               <button id="exportJsonBtn" class="btn btn-sm">⬇️ 匯出題庫 JSON</button>
@@ -209,11 +225,11 @@
                 ⬆️ 匯入 JSON 檔
                 <input id="importJsonInput" type="file" accept=".json" class="hidden" />
               </label>
-              <button id="reloadRepoJsonBtn" class="btn btn-sm btn-accent">🌐 重新載入 data/questions.json</button>
+              <button id="reloadRepoJsonBtn" class="btn btn-sm btn-accent">🌐 重新載入預設題庫</button>
               <button id="clearCustomBtn" class="btn btn-sm" style="color:var(--error)">🗑️ 清除自訂題</button>
             </div>
             <div class="inline-fields">
-              <input id="remoteJsonUrl" class="field-input" style="flex:1" placeholder="貼上外部題庫 JSON 網址（例如 GitHub Raw URL）..." />
+              <input id="remoteJsonUrl" class="field-input" style="flex:1" placeholder="貼上外部題庫 JSON 網址..." />
               <button id="loadRemoteJsonBtn" class="btn btn-sm btn-secondary">載入網址</button>
             </div>
             <div id="syncFeedback"></div>
@@ -221,7 +237,7 @@
 
           <!-- List of Custom Questions -->
           <div class="field-group">
-            <strong style="font-size:0.94rem">📋 已新增的自訂題目</strong>
+            <strong style="font-size:0.94rem">📋 我的雲端自訂題目</strong>
             <div id="customQuestionsList" style="display:flex;flex-direction:column;gap:6px"></div>
           </div>
         </div>
@@ -254,7 +270,7 @@
           <div>
             <strong style="font-size:1rem">📕 智慧錯題複習本</strong>
             <p style="margin:4px 0 0;font-size:0.86rem;color:var(--text-muted)">
-              練習時只要觸發迷思或答錯，題目就會自動收錄到這裡，方便孩子針對弱點重新挑戰！
+              登入 Google 帳號後，練習時卡關或命中常見迷思的題目會自動同步收錄在你的帳號中，換電腦也能繼續複習！
             </p>
           </div>
           <div id="wrongBookList" style="display:flex;flex-direction:column;gap:8px"></div>
@@ -265,7 +281,7 @@
           <div>
             <strong style="font-size:1rem">🛡️ 本單元啟用的 108 課綱規則</strong>
             <p style="margin:4px 0 0;font-size:0.86rem;color:var(--text-muted)">
-              由規則化運算引擎保證 100% 算術與課綱教法正確，再輸出結構化 JSON 供教學對話層呈現。
+              由規則化運算引擎保證 100% 算術與課綱教法正確，再輸出結構化步驟供教學對話層呈現。
             </p>
           </div>
           <div id="activeGuardrails" style="display:flex;flex-direction:column;gap:8px"></div>
@@ -282,6 +298,7 @@
     </main>
   </div>
 
+  <script src="js/firebase-bundle.js"></script>
   <script src="js/solver.js"></script>
   <script src="js/renderers.js"></script>
   <script src="js/generator.js"></script>

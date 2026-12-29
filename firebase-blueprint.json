@@ -1,0 +1,154 @@
+{
+  "entities": {
+    "CustomQuestion": {
+      "title": "Custom Question",
+      "description": "A user-created or imported Grade 4 math practice question synced to their account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the authenticated owner.",
+          "maxLength": 128
+        },
+        "unitId": {
+          "type": "string",
+          "description": "One of the 8 Grade 4 math unit IDs.",
+          "pattern": "^(mixed|div|frac|dec|time|approx|area|angle)$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Question display title.",
+          "maxLength": 120
+        },
+        "story": {
+          "type": "string",
+          "description": "Word problem text.",
+          "maxLength": 600
+        },
+        "solverJson": {
+          "type": "string",
+          "description": "Optional serialized solver configuration JSON.",
+          "maxLength": 2000
+        },
+        "stepsJson": {
+          "type": "string",
+          "description": "Serialized Socratic step array JSON.",
+          "maxLength": 8000
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO timestamp string.",
+          "maxLength": 40
+        }
+      },
+      "required": ["ownerId", "unitId", "title", "story", "solverJson", "stepsJson", "createdAt"]
+    },
+    "WrongItem": {
+      "title": "Wrongbook Item",
+      "description": "A recorded mistake item for spaced review synced to the user's account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the authenticated owner.",
+          "maxLength": 128
+        },
+        "questionKey": {
+          "type": "string",
+          "description": "Original question identifier.",
+          "maxLength": 120
+        },
+        "unitId": {
+          "type": "string",
+          "description": "One of the 8 Grade 4 math unit IDs.",
+          "pattern": "^(mixed|div|frac|dec|time|approx|area|angle)$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Question title.",
+          "maxLength": 120
+        },
+        "story": {
+          "type": "string",
+          "description": "Question prompt text.",
+          "maxLength": 600
+        },
+        "problemJson": {
+          "type": "string",
+          "description": "Serialized question object JSON for retry.",
+          "maxLength": 10000
+        },
+        "lastMistake": {
+          "type": "string",
+          "description": "Most recent incorrect student input.",
+          "maxLength": 200
+        },
+        "count": {
+          "type": "integer",
+          "description": "Number of times this question was missed."
+        },
+        "savedAt": {
+          "type": "string",
+          "description": "Date string when recorded.",
+          "maxLength": 40
+        }
+      },
+      "required": ["ownerId", "questionKey", "unitId", "title", "story", "problemJson", "lastMistake", "count", "savedAt"]
+    },
+    "UserProgress": {
+      "title": "User Progress",
+      "description": "Cross-device learning progress and UI preferences for an authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the authenticated owner (matches document ID).",
+          "maxLength": 128
+        },
+        "stars": {
+          "type": "integer",
+          "description": "Accumulated growth-mindset stars."
+        },
+        "solvedTotal": {
+          "type": "integer",
+          "description": "Total completed practice problems."
+        },
+        "publisher": {
+          "type": "string",
+          "description": "Preferred Taiwan textbook publisher.",
+          "pattern": "^(kanghsuan|hanlin|nanyi)$"
+        },
+        "fontSize": {
+          "type": "string",
+          "description": "Preferred font scale.",
+          "pattern": "^(normal|large|xlarge)$"
+        },
+        "theme": {
+          "type": "string",
+          "description": "Preferred color theme.",
+          "pattern": "^(light|dark)$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp string.",
+          "maxLength": 40
+        }
+      },
+      "required": ["ownerId", "stars", "solvedTotal", "publisher", "fontSize", "theme", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/customQuestions/{questionId}": {
+      "schema": "CustomQuestion",
+      "description": "Per-user custom and imported math practice questions."
+    },
+    "/wrongItems/{wrongId}": {
+      "schema": "WrongItem",
+      "description": "Per-user wrongbook items for targeted review."
+    },
+    "/userProgress/{userId}": {
+      "schema": "UserProgress",
+      "description": "Per-user learning statistics and reading preferences."
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "grade4-math-tutor",
+  "version": "1.1.0",
+  "description": "台灣 108 課綱國小四年級數學教學機器人（支援 Google 帳號跨電腦雲端同步）",
+  "main": "server.js",
+  "scripts": {
+    "build": "bun build src/firebase-client.js --outfile=js/firebase-bundle.js --target=browser --minify",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "firebase": "^11.6.1"
+  }
+}

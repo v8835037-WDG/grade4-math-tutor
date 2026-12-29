@@ -1,7 +1,7 @@
 /* ==========================================================================
    阿米數學學伴主控制器 (Application Controller)
-   - 支援八大台灣 108 課綱小四單元 & 三家教科書版本（康軒／翰林／南一）
-   - 自動載入 data/questions.json + 支援網頁新增／匯入／匯出／遠端網址更新題庫
+   - 八大台灣 108 課綱小四單元 & 三家教科書版本（康軒／翰林／南一）
+   - Google 帳號登入與跨電腦雲端即時同步（自訂題庫、錯題本、思考星與閱讀偏好）
    - 內建「無限隨機出題」、「當小老師抓錯」、「智慧錯題本」、「自訂算式工坊」
    ========================================================================== */
 
@@ -11,15 +11,8 @@
   const S = window.MathSolverTW;
   const R = window.MathRenderersTW;
   const G = window.MathGeneratorTW;
+  const Cloud = window.AmiCloud;
   const $ = id => document.getElementById(id);
-
-  const STORAGE_KEYS = {
-    CUSTOM_QS: "ami_g4_custom_questions_v1",
-    WRONGBOOK: "ami_g4_wrongbook_v1",
-    STATS: "ami_g4_stats_v1",
-    THEME: "ami_g4_theme_v1",
-    FONT_SIZE: "ami_g4_fontsize_v1"
-  };
 
   const PUBLISHER_UNITS = {
     kanghsuan: {
@@ -206,7 +199,6 @@
     }
   ];
 
-  // Fallback embedded questions (if opened directly via file:// without HTTP server)
   const FALLBACK_QUESTIONS = [
     {
       id: "fb-mixed-1",
@@ -243,8 +235,14 @@
     }
   ];
 
+  const FONT_SIZE_ORDER = ["large", "xlarge", "normal"];
+  const FONT_SIZE_LABELS = { normal: "標準", large: "大", xlarge: "特大" };
+
   const state = {
+    user: null,
     publisher: "kanghsuan",
+    fontSize: "large",
+    theme: "light",
     unitId: "mixed",
     mode: "guide",
     repoQuestions: [],
@@ -264,50 +262,75 @@
     traces: []
   };
 
-  /* ---------------- Storage Helpers ---------------- */
-  function loadLocalData() {
-    try {
-      const custom = JSON.parse(localStorage.getItem(STORAGE_KEYS.CUSTOM_QS) || "[]");
-      if (Array.isArray(custom)) state.customQuestions = custom;
-      const wb = JSON.parse(localStorage.getItem(STORAGE_KEYS.WRONGBOOK) || "[]");
-      if (Array.isArray(wb)) state.wrongBook = wb;
-      const stats = JSON.parse(localStorage.getItem(STORAGE_KEYS.STATS) || "{}");
-      state.stars = Number(stats.stars) || 0;
-      state.solvedTotal = Number(stats.solvedTotal) || 0;
-      const theme = localStorage.getItem(STORAGE_KEYS.THEME);
-      if (theme === "dark") applyTheme("dark");
-      const savedFs = localStorage.getItem(STORAGE_KEYS.FONT_SIZE) || "large";
-      applyFontSize(savedFs);
-    } catch (_) {
-      applyFontSize("large");
+  /* ---------------- Theme, Font Size & Auth UI ---------------- */
+  function showAuthAlert(html) {
+    const el = $("authAlertBanner");
+    if (!html) {
+      el.classList.add("hidden");
+      el.innerHTML = "";
+      return;
     }
-    $("starCount").textContent = state.stars;
-    $("solvedCount").textContent = state.solvedTotal;
+    el.innerHTML = html;
+    el.classList.remove("hidden");
   }
 
-  function saveLocalData() {
-    try {
-      localStorage.setItem(STORAGE_KEYS.CUSTOM_QS, JSON.stringify(state.customQuestions));
-      localStorage.setItem(STORAGE_KEYS.WRONGBOOK, JSON.stringify(state.wrongBook));
-      localStorage.setItem(STORAGE_KEYS.STATS, JSON.stringify({ stars: state.stars, solvedTotal: state.solvedTotal }));
-    } catch (_) {}
+  function applyTheme(theme, syncCloud = false) {
+    state.theme = theme === "dark" ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", state.theme);
+    $("themeToggleBtn").textContent = state.theme === "dark" ? "☀️ 淺色" : "🌙 深色";
+    if (syncCloud) syncProgressToCloud();
   }
 
-  function applyTheme(theme) {
-    document.documentElement.setAttribute("data-theme", theme);
-    $("themeToggleBtn").textContent = theme === "dark" ? "☀️ 淺色" : "🌙 深色";
-    try { localStorage.setItem(STORAGE_KEYS.THEME, theme); } catch (_) {}
-  }
-
-  const FONT_SIZE_ORDER = ["large", "xlarge", "normal"];
-  const FONT_SIZE_LABELS = { normal: "標準", large: "大", xlarge: "特大" };
-
-  function applyFontSize(sizeKey) {
+  function applyFontSize(sizeKey, syncCloud = false) {
     const valid = FONT_SIZE_LABELS[sizeKey] ? sizeKey : "large";
+    state.fontSize = valid;
     document.documentElement.setAttribute("data-font-size", valid);
     const btn = $("fontSizeBtn");
     if (btn) btn.textContent = `🔤 字體：${FONT_SIZE_LABELS[valid]}`;
-    try { localStorage.setItem(STORAGE_KEYS.FONT_SIZE, valid); } catch (_) {}
+    if (syncCloud) syncProgressToCloud();
+  }
+
+  function renderAuthHeader() {
+    const signedIn = Boolean(state.user);
+    $("authSignedOutBox").classList.toggle("hidden", signedIn);
+    $("authSignedInBox").classList.toggle("hidden", !signedIn);
+    if (signedIn) {
+      $("userAccountLabel").textContent = state.user.displayName || state.user.email || "已登入帳號";
+      $("userAccountLabel").title = state.user.email || "";
+      showAuthAlert("");
+    }
+  }
+
+  async function triggerGoogleSignIn() {
+    const res = await Cloud.signInWithGoogle();
+    if (res && res.redirected) return res;
+    if (res && res.ok) {
+      showAuthAlert("");
+      addTrace("帳號登入", `已登入 ${res.user.email || res.user.displayName}`, "ok");
+      return res;
+    }
+    if (res && res.needsStandalone) {
+      showAuthAlert(
+        `若登入視窗被瀏覽器或預覽框阻擋，請點此連結在新分頁開啟並登入 Google：` +
+        `<a href="${S.escapeHtml(res.standaloneUrl)}" target="_blank" rel="noopener noreferrer" style="font-weight:800;color:var(--primary);text-decoration:underline;margin-left:6px">Open in Browser to Sign In（在新分頁開啟以登入）</a>`
+      );
+    } else if (res && res.message) {
+      showAuthAlert(`登入未完成：${S.escapeHtml(res.message)}`);
+    }
+    return res;
+  }
+
+  function syncProgressToCloud() {
+    if (!state.user) return;
+    Cloud.saveUserProgress({
+      stars: state.stars,
+      solvedTotal: state.solvedTotal,
+      publisher: state.publisher,
+      fontSize: state.fontSize,
+      theme: state.theme
+    }).catch(err => {
+      addTrace("進度同步異常", err.message, "err");
+    });
   }
 
   /* ---------------- Solver Dispatcher ---------------- */
@@ -331,7 +354,6 @@
   function getProblemsForUnit(unitId = state.unitId) {
     const all = [...state.repoQuestions, ...state.customQuestions].filter(q => q.unitId === unitId);
     if (all.length === 0) {
-      // Auto-generate one if a unit currently has no static items
       const gen = G.generateRandomProblem(unitId);
       state.repoQuestions.push(gen);
       return [gen];
@@ -356,27 +378,19 @@
   function awardStar(delta, reason) {
     state.stars += delta;
     $("starCount").textContent = state.stars;
-    saveLocalData();
+    syncProgressToCloud();
     addTrace("成長型獎勵", `+${delta} 思考星（${reason}）`, "ok");
   }
 
   function recordWrongQuestion(problem, mistakeInput) {
-    const existing = state.wrongBook.find(w => w.problem.id === problem.id);
-    if (existing) {
-      existing.lastMistake = mistakeInput;
-      existing.count = (existing.count || 1) + 1;
-    } else {
-      state.wrongBook.unshift({
-        problem,
-        unitId: problem.unitId,
-        lastMistake: mistakeInput,
-        count: 1,
-        savedAt: new Date().toLocaleDateString("zh-TW")
-      });
+    if (!state.user) {
+      addTrace("錯題提醒", "登入 Google 帳號後即可把錯題自動存入雲端錯題本", "info");
+      return;
     }
-    if (state.wrongBook.length > 30) state.wrongBook.pop();
-    saveLocalData();
-    renderWrongBook();
+    const existing = state.wrongBook.find(w => w.questionKey === problem.id || (w.problem && w.problem.id === problem.id));
+    Cloud.saveWrongItem(problem, mistakeInput, existing).catch(err => {
+      addTrace("錯題同步異常", err.message, "err");
+    });
   }
 
   /* ---------------- UI Rendering ---------------- */
@@ -456,8 +470,20 @@
     $("bankCustomCount").textContent = state.customQuestions.length;
 
     const listBox = $("customQuestionsList");
+    if (!state.user) {
+      listBox.innerHTML = `
+        <div class="callout callout-info" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
+          <span>登入你的 Google 帳號，即可在不同電腦讀取與同步自己建立的題庫！</span>
+          <button id="inlineSignInBankBtn" class="btn btn-sm btn-primary">🔐 立即登入</button>
+        </div>
+      `;
+      const btn = $("inlineSignInBankBtn");
+      if (btn) btn.addEventListener("click", triggerGoogleSignIn);
+      return;
+    }
+
     if (!state.customQuestions.length) {
-      listBox.innerHTML = `<div class="callout callout-info">目前尚未手動新增題目。可以用上方表單新增，或匯入 JSON 題庫檔！</div>`;
+      listBox.innerHTML = `<div class="callout callout-info">目前帳號中尚未新增自訂題目。在上方表單輸入算式或題目，按下「存入我的帳號」即可跨電腦使用！</div>`;
       return;
     }
     listBox.innerHTML = state.customQuestions.map((q, idx) => {
@@ -491,11 +517,16 @@
     });
 
     listBox.querySelectorAll("[data-del-custom]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        state.customQuestions.splice(Number(btn.dataset.delCustom), 1);
-        saveLocalData();
-        renderBankStatsAndCustomList();
-        updateBannerAndProgress();
+      btn.addEventListener("click", async () => {
+        const q = state.customQuestions[Number(btn.dataset.delCustom)];
+        if (q && q.firestoreId) {
+          try {
+            await Cloud.deleteCustomQuestion(q.firestoreId);
+            addTrace("刪除自訂題", `已從帳號移除「${q.title}」`, "info");
+          } catch (err) {
+            $("syncFeedback").innerHTML = `<div class="callout callout-err">刪除失敗：${S.escapeHtml(err.message)}</div>`;
+          }
+        }
       });
     });
   }
@@ -503,6 +534,18 @@
   function renderWrongBook() {
     $("wrongBadgeCount").textContent = state.wrongBook.length;
     const box = $("wrongBookList");
+    if (!state.user) {
+      box.innerHTML = `
+        <div class="callout callout-info" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
+          <span>登入 Google 帳號後，答錯的題目會自動同步保存到你的專屬錯題本，換一台電腦也能繼續複習！</span>
+          <button id="inlineSignInWrongBtn" class="btn btn-sm btn-primary">🔐 使用 Google 登入</button>
+        </div>
+      `;
+      const btn = $("inlineSignInWrongBtn");
+      if (btn) btn.addEventListener("click", triggerGoogleSignIn);
+      return;
+    }
+
     if (!state.wrongBook.length) {
       box.innerHTML = `<div class="callout callout-ok">目前沒有錯題，表現超棒 🌟！練習時若遇到卡關的題目會自動收到這裡。</div>`;
       return;
@@ -539,10 +582,15 @@
     });
 
     box.querySelectorAll("[data-clear-wrong]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        state.wrongBook.splice(Number(btn.dataset.clearWrong), 1);
-        saveLocalData();
-        renderWrongBook();
+      btn.addEventListener("click", async () => {
+        const item = state.wrongBook[Number(btn.dataset.clearWrong)];
+        if (item && item.firestoreId) {
+          try {
+            await Cloud.deleteWrongItem(item.firestoreId);
+          } catch (err) {
+            addTrace("錯題移除失敗", err.message, "err");
+          }
+        }
       });
     });
   }
@@ -627,7 +675,7 @@
     const u = getUnitMeta();
     if (state.mode === "guide") {
       const p = getCurrentProblem();
-      const tag = p.isGenerated ? "🎲 動態隨機出題" : p.isCustom ? "📝 老師自訂題" : "📘 題庫精選";
+      const tag = p.isGenerated ? "🎲 動態隨機出題" : p.isCustom ? "📝 我的雲端自訂題" : "📘 題庫精選";
       addTrace("載入練習題", `${u.code}｜${p.title}`);
       const storyCard = `
         <div class="story-card">
@@ -673,7 +721,6 @@
     const u = getUnitMeta();
     const norm = normalizeAns(text);
 
-    // Anti-cheat guardrail
     if (/直接給我答案|告訴我答案|快給我答案|答案是多少|不想算/.test(norm)) {
       addTrace("防作弊護欄", "溫和拒絕直接吐答案，拉回引導步驟", "warn");
       appendMessage("bot", "嘿嘿，直接給答案的話，大腦偵探就沒辦法升級囉 🕵️‍♂️！\n我們只要一起算一小步就好——覺得難可以點「💡 給點提示」，阿米會一步步陪你破案！");
@@ -685,7 +732,6 @@
       return;
     }
 
-    // Bug Teacher Mode
     if (state.mode === "bug") {
       const bug = u.bugChallenge;
       if (bug.checkFix(text)) {
@@ -715,7 +761,6 @@
       return;
     }
 
-    // Guide Mode
     const p = getCurrentProblem();
     const step = p.steps[state.stepIdx];
     const isCorrect = (step.expected || []).some(e => normalizeAns(e) === norm);
@@ -729,7 +774,7 @@
         state.finished = true;
         state.solvedTotal++;
         $("solvedCount").textContent = state.solvedTotal;
-        saveLocalData();
+        syncProgressToCloud();
 
         const solved = runSolverConfig(p.solver);
         const cardHtml = solved ? R.renderTextbookCard(solved) : "";
@@ -755,7 +800,6 @@
       return;
     }
 
-    // Mistake -> record into Wrongbook
     if (!state.hadMistakeInCurrent) {
       state.hadMistakeInCurrent = true;
       recordWrongQuestion(p, text);
@@ -763,7 +807,7 @@
 
     const mis = (step.misconceptions || []).find(m => matchMisconception(m, norm));
     if (mis) {
-      addTrace("迷思診斷命中", `輸入「${text}」已收入錯題本並給予針對回饋`, "warn");
+      addTrace("迷思診斷命中", `輸入「${text}」給予針對回饋`, "warn");
       awardStar(1, "發現迷思、再試一次（成長型獎勵）");
       appendMessage("bot", mis.reply);
       return;
@@ -786,13 +830,13 @@
       state.repoQuestions = data.questions;
       renderBankStatsAndCustomList();
       if (!silent) {
-        $("syncFeedback").innerHTML = `<div class="callout callout-ok">✅ 已成功載入 ${data.questions.length} 道題庫（來源：${S.escapeHtml(url)}）！</div>`;
+        $("syncFeedback").innerHTML = `<div class="callout callout-ok">✅ 已成功載入 ${data.questions.length} 道預設題庫！</div>`;
         addTrace("題庫更新", `成功載入 ${data.questions.length} 題`, "ok");
       }
       return true;
     } catch (err) {
       if (!silent) {
-        $("syncFeedback").innerHTML = `<div class="callout callout-err">⚠️ 載入失敗（${S.escapeHtml(err.message)}）。若為本機直接雙擊開啟，瀏覽器會限制 fetch；建議使用 GitHub Pages 或本機伺服器開啟，或直接用「⬆️ 匯入 JSON 檔」。</div>`;
+        $("syncFeedback").innerHTML = `<div class="callout callout-err">⚠️ 載入失敗（${S.escapeHtml(err.message)}）。</div>`;
       }
       if (!state.repoQuestions.length) state.repoQuestions = FALLBACK_QUESTIONS.slice();
       return false;
@@ -806,7 +850,7 @@
       $("addFormManual").classList.toggle("hidden", isAuto);
     });
 
-    $("addAutoBtn").addEventListener("click", () => {
+    $("addAutoBtn").addEventListener("click", async () => {
       const title = $("addAutoTitle").value.trim();
       const story = $("addAutoStory").value.trim();
       const expr = $("addAutoExpr").value.trim();
@@ -815,22 +859,36 @@
         $("addFormFeedback").innerHTML = `<div class="callout callout-err">🛡️ ${S.escapeHtml(built.error)}</div>`;
         return;
       }
-      state.customQuestions.unshift(built.question);
-      saveLocalData();
-      renderBankStatsAndCustomList();
-      $("addAutoTitle").value = "";
-      $("addAutoStory").value = "";
-      $("addAutoExpr").value = "";
-      $("addFormFeedback").innerHTML = `<div class="callout callout-ok">✅ 已自動拆解成 ${built.question.steps.length} 步驟引導題並加入練習！</div>`;
-      // Immediately launch it in chat!
-      state.unitId = "mixed";
-      state.mode = "guide";
-      state.activeDynamicProblem = built.question;
-      renderUnitTabs();
-      startSession();
+
+      try {
+        const saved = await Cloud.addCustomQuestion(built.question);
+        if (!saved || !saved.ok) {
+          if (saved && saved.needsStandalone) {
+            showAuthAlert(
+              `請先登入 Google 帳號才能保存自訂題目：` +
+              `<a href="${S.escapeHtml(saved.standaloneUrl)}" target="_blank" rel="noopener noreferrer" style="font-weight:800;color:var(--primary);text-decoration:underline;margin-left:6px">Open in Browser to Sign In</a>`
+            );
+          } else {
+            $("addFormFeedback").innerHTML = `<div class="callout callout-warn">請先完成 Google 帳號登入，即可將題目保存到你的帳號並跨電腦使用！</div>`;
+          }
+          return;
+        }
+        built.question.firestoreId = saved.id;
+        $("addAutoTitle").value = "";
+        $("addAutoStory").value = "";
+        $("addAutoExpr").value = "";
+        $("addFormFeedback").innerHTML = `<div class="callout callout-ok">✅ 已自動拆解成 ${built.question.steps.length} 步驟並存入你的帳號！</div>`;
+        state.unitId = "mixed";
+        state.mode = "guide";
+        state.activeDynamicProblem = built.question;
+        renderUnitTabs();
+        startSession();
+      } catch (err) {
+        $("addFormFeedback").innerHTML = `<div class="callout callout-err">儲存失敗：${S.escapeHtml(err.message)}</div>`;
+      }
     });
 
-    $("addManBtn").addEventListener("click", () => {
+    $("addManBtn").addEventListener("click", async () => {
       const unitId = $("addManUnit").value;
       const title = $("addManTitle").value.trim();
       const story = $("addManStory").value.trim();
@@ -848,26 +906,33 @@
         wrongChoice1: $("addManW1").value.trim(),
         wrongChoice2: $("addManW2").value.trim()
       });
-      state.customQuestions.unshift(q);
-      saveLocalData();
-      renderBankStatsAndCustomList();
-      $("addManTitle").value = "";
-      $("addManStory").value = "";
-      $("addManAns").value = "";
-      $("addManW1").value = "";
-      $("addManW2").value = "";
-      $("addManHint").value = "";
-      $("addFormFeedback").innerHTML = `<div class="callout callout-ok">✅ 已加入「${getUnitMeta(unitId).label}」題庫並開啟練習！</div>`;
-      state.unitId = unitId;
-      state.mode = "guide";
-      state.activeDynamicProblem = q;
-      renderUnitTabs();
-      startSession();
+      try {
+        const saved = await Cloud.addCustomQuestion(q);
+        if (!saved || !saved.ok) {
+          $("addFormFeedback").innerHTML = `<div class="callout callout-warn">請先登入 Google 帳號，即可將題目存入你的帳號並跨電腦同步！</div>`;
+          return;
+        }
+        q.firestoreId = saved.id;
+        $("addManTitle").value = "";
+        $("addManStory").value = "";
+        $("addManAns").value = "";
+        $("addManW1").value = "";
+        $("addManW2").value = "";
+        $("addManHint").value = "";
+        $("addFormFeedback").innerHTML = `<div class="callout callout-ok">✅ 已存入「${getUnitMeta(unitId).label}」並同步到你的帳號！</div>`;
+        state.unitId = unitId;
+        state.mode = "guide";
+        state.activeDynamicProblem = q;
+        renderUnitTabs();
+        startSession();
+      } catch (err) {
+        $("addFormFeedback").innerHTML = `<div class="callout callout-err">儲存失敗：${S.escapeHtml(err.message)}</div>`;
+      }
     });
 
     $("exportJsonBtn").addEventListener("click", () => {
       const payload = {
-        version: "1.0.0",
+        version: "1.1.0",
         updatedAt: new Date().toISOString().slice(0, 10),
         questions: [...state.repoQuestions, ...state.customQuestions]
       };
@@ -877,31 +942,32 @@
       a.download = "questions.json";
       a.click();
       URL.revokeObjectURL(a.href);
-      $("syncFeedback").innerHTML = `<div class="callout callout-ok">⬇️ 已匯出 questions.json（共 ${payload.questions.length} 題），可直接覆蓋 GitHub 的 data/questions.json！</div>`;
+      $("syncFeedback").innerHTML = `<div class="callout callout-ok">⬇️ 已匯出 questions.json（共 ${payload.questions.length} 題）！</div>`;
     });
 
     $("importJsonInput").addEventListener("change", e => {
       const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = () => {
+      reader.onload = async () => {
         try {
           const parsed = JSON.parse(reader.result);
           const arr = Array.isArray(parsed) ? parsed : parsed.questions;
           if (!Array.isArray(arr)) throw new Error("找不到 questions 陣列");
-          const existingIds = new Set([...state.repoQuestions, ...state.customQuestions].map(q => q.id));
+          const authRes = await Cloud.ensureSignedIn();
+          if (!authRes || !authRes.ok) {
+            $("syncFeedback").innerHTML = `<div class="callout callout-warn">請先登入 Google 帳號以匯入題庫到你的帳號中。</div>`;
+            return;
+          }
           let added = 0;
           for (const q of arr) {
-            if (q && q.unitId && q.story && Array.isArray(q.steps) && !existingIds.has(q.id)) {
-              q.isCustom = true;
-              state.customQuestions.push(q);
+            if (q && q.unitId && q.story && Array.isArray(q.steps)) {
+              await Cloud.addCustomQuestion(q);
               added++;
             }
           }
-          saveLocalData();
-          renderBankStatsAndCustomList();
-          $("syncFeedback").innerHTML = `<div class="callout callout-ok">⬆️ 成功匯入 ${added} 道新題型！</div>`;
-          addTrace("JSON 匯入", `新增 ${added} 道題目`, "ok");
+          $("syncFeedback").innerHTML = `<div class="callout callout-ok">⬆️ 成功匯入並雲端保存 ${added} 道新題型！</div>`;
+          addTrace("JSON 匯入", `同步新增 ${added} 道題目`, "ok");
         } catch (err) {
           $("syncFeedback").innerHTML = `<div class="callout callout-err">匯入失敗：${S.escapeHtml(err.message)}</div>`;
         }
@@ -928,11 +994,15 @@
       }
     });
 
-    $("clearCustomBtn").addEventListener("click", () => {
-      state.customQuestions = [];
-      saveLocalData();
-      renderBankStatsAndCustomList();
-      $("syncFeedback").innerHTML = `<div class="callout callout-info">已清除本機自訂擴充題（內建題庫不受影響）。</div>`;
+    $("clearCustomBtn").addEventListener("click", async () => {
+      try {
+        const res = await Cloud.clearAllCustomQuestions();
+        if (res && res.ok) {
+          $("syncFeedback").innerHTML = `<div class="callout callout-info">已清除帳號中 ${res.deleted} 道自訂題（內建題庫不受影響）。</div>`;
+        }
+      } catch (err) {
+        $("syncFeedback").innerHTML = `<div class="callout callout-err">清除失敗：${S.escapeHtml(err.message)}</div>`;
+      }
     });
   }
 
@@ -980,8 +1050,7 @@
 
   function renderSolverUI() {
     document.querySelectorAll(".stype-btn").forEach(btn => {
-      const active = btn.dataset.stype === state.solverType;
-      btn.classList.toggle("btn-primary", active);
+      btn.classList.toggle("btn-primary", btn.dataset.stype === state.solverType);
     });
 
     const t = state.solverType;
@@ -997,7 +1066,7 @@
     } else if (t === "time") {
       box.innerHTML = `<div class="inline-fields math-mono"><input id="sTh1" type="number" class="field-input num-sm" value="3"/>時<input id="sTm1" type="number" class="field-input num-sm" value="15"/>分<select id="sTop" class="field-select num-sm"><option value="-">-</option><option value="+">+</option></select><input id="sTh2" type="number" class="field-input num-sm" value="1"/>時<input id="sTm2" type="number" class="field-input num-sm" value="40"/>分<button id="runSolverBtn" class="btn btn-primary">計算</button></div>`;
     } else if (t === "approx") {
-      box.innerHTML = `<div class="inline-fields"><input id="sApNum" type="number" class="field-input math-mono" style="width:110px" value="1425"/><select id="sApMethod" class="field-select" style="width:auto"><option value="ceil">無條件進入</option><option value="floor">無條件捨去</option><option value="round">四捨五入</option></select><select id="sApPlace" class="field-select" style="width:auto"><option value="10">十位</option><option value="100" selected>百位</option><option value="1000">千位</option><option value="10000">萬位</option></select><button id="runSolverBtn" class="btn btn-primary">取概數</button></div>`;
+      box.innerHTML = `<div class="inline-fields"><input id="sApNum" type="number" class="field-input math-mono" style="width:120px" value="1425"/><select id="sApMethod" class="field-select" style="width:auto"><option value="ceil">無條件進入</option><option value="floor">無條件捨去</option><option value="round">四捨五入</option></select><select id="sApPlace" class="field-select" style="width:auto"><option value="10">十位</option><option value="100" selected>百位</option><option value="1000">千位</option><option value="10000">萬位</option></select><button id="runSolverBtn" class="btn btn-primary">取概數</button></div>`;
     } else if (t === "area") {
       box.innerHTML = `<div class="inline-fields">長<input id="sArW" type="number" class="field-input num-sm math-mono" value="8"/>寬<input id="sArH" type="number" class="field-input num-sm math-mono" value="5"/><select id="sArU" class="field-select" style="width:auto"><option value="公尺">公尺</option><option value="公分">公分</option></select><button id="runSolverBtn" class="btn btn-primary" style="margin-left:auto">畫圖</button></div>`;
     } else if (t === "angle") {
@@ -1057,21 +1126,26 @@
 
   /* ---------------- Global Listeners & Boot ---------------- */
   function bindEvents() {
+    $("signInBtn").addEventListener("click", triggerGoogleSignIn);
+    $("signOutBtn").addEventListener("click", async () => {
+      await Cloud.signOutUser();
+      addTrace("帳號登出", "已登出目前帳號", "info");
+    });
+
     $("publisherSelect").addEventListener("change", e => {
       state.publisher = e.target.value;
       updateBannerAndProgress();
+      syncProgressToCloud();
       addTrace("切換版本", e.target.options[e.target.selectedIndex].text);
     });
 
     $("fontSizeBtn").addEventListener("click", () => {
-      const cur = document.documentElement.getAttribute("data-font-size") || "large";
-      const next = FONT_SIZE_ORDER[(FONT_SIZE_ORDER.indexOf(cur) + 1) % FONT_SIZE_ORDER.length];
-      applyFontSize(next);
+      const next = FONT_SIZE_ORDER[(FONT_SIZE_ORDER.indexOf(state.fontSize) + 1) % FONT_SIZE_ORDER.length];
+      applyFontSize(next, true);
     });
 
     $("themeToggleBtn").addEventListener("click", () => {
-      const cur = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
-      applyTheme(cur === "dark" ? "light" : "dark");
+      applyTheme(state.theme === "dark" ? "light" : "dark", true);
     });
 
     $("toggleInspectorBtn").addEventListener("click", () => {
@@ -1173,10 +1247,65 @@
     }, 1000);
   }
 
+  function connectCloudSubscriptions() {
+    Cloud.subscribeAccountData({
+      onAuthChange(user) {
+        state.user = user;
+        renderAuthHeader();
+        if (!user) {
+          state.customQuestions = [];
+          state.wrongBook = [];
+          renderBankStatsAndCustomList();
+          renderWrongBook();
+        }
+      },
+      onCustomQuestions(items) {
+        state.customQuestions = items;
+        renderBankStatsAndCustomList();
+        updateBannerAndProgress();
+      },
+      onWrongItems(items) {
+        state.wrongBook = items;
+        renderWrongBook();
+      },
+      onProgress(prog) {
+        if (!prog) {
+          // Initialize cloud progress document on first sign-in
+          syncProgressToCloud();
+          return;
+        }
+        if (typeof prog.stars === "number") {
+          state.stars = Math.max(state.stars, prog.stars);
+          $("starCount").textContent = state.stars;
+        }
+        if (typeof prog.solvedTotal === "number") {
+          state.solvedTotal = Math.max(state.solvedTotal, prog.solvedTotal);
+          $("solvedCount").textContent = state.solvedTotal;
+        }
+        if (prog.publisher && PUBLISHER_UNITS[prog.publisher]) {
+          state.publisher = prog.publisher;
+          $("publisherSelect").value = prog.publisher;
+          updateBannerAndProgress();
+        }
+        if (prog.fontSize && FONT_SIZE_LABELS[prog.fontSize]) {
+          applyFontSize(prog.fontSize, false);
+        }
+        if (prog.theme === "dark" || prog.theme === "light") {
+          applyTheme(prog.theme, false);
+        }
+      },
+      onError(err, label) {
+        addTrace("雲端同步錯誤", `${label}: ${err.message}`, "err");
+      }
+    });
+  }
+
   async function init() {
-    loadLocalData();
+    applyFontSize("large", false);
+    applyTheme("light", false);
     setupBankManager();
     bindEvents();
+    connectCloudSubscriptions();
     await loadQuestionsFromUrl("data/questions.json", true);
     renderUnitTabs();
     renderInspectorTabs();
