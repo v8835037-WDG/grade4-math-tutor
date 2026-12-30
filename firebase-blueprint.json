@@ -5,41 +5,13 @@
       "description": "A user-created or imported Grade 4 math practice question synced to their account.",
       "type": "object",
       "properties": {
-        "ownerId": {
-          "type": "string",
-          "description": "UID of the authenticated owner.",
-          "maxLength": 128
-        },
-        "unitId": {
-          "type": "string",
-          "description": "One of the 8 Grade 4 math unit IDs.",
-          "pattern": "^(mixed|div|frac|dec|time|approx|area|angle)$"
-        },
-        "title": {
-          "type": "string",
-          "description": "Question display title.",
-          "maxLength": 120
-        },
-        "story": {
-          "type": "string",
-          "description": "Word problem text.",
-          "maxLength": 600
-        },
-        "solverJson": {
-          "type": "string",
-          "description": "Optional serialized solver configuration JSON.",
-          "maxLength": 2000
-        },
-        "stepsJson": {
-          "type": "string",
-          "description": "Serialized Socratic step array JSON.",
-          "maxLength": 8000
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "ISO timestamp string.",
-          "maxLength": 40
-        }
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "unitId": { "type": "string", "pattern": "^(mixed|div|frac|dec|time|approx|area|angle)$" },
+        "title": { "type": "string", "maxLength": 120 },
+        "story": { "type": "string", "maxLength": 600 },
+        "solverJson": { "type": "string", "maxLength": 2000 },
+        "stepsJson": { "type": "string", "maxLength": 8000 },
+        "createdAt": { "type": "string", "maxLength": 40 }
       },
       "required": ["ownerId", "unitId", "title", "story", "solverJson", "stepsJson", "createdAt"]
     },
@@ -48,93 +20,40 @@
       "description": "A recorded mistake item for spaced review synced to the user's account.",
       "type": "object",
       "properties": {
-        "ownerId": {
-          "type": "string",
-          "description": "UID of the authenticated owner.",
-          "maxLength": 128
-        },
-        "questionKey": {
-          "type": "string",
-          "description": "Original question identifier.",
-          "maxLength": 120
-        },
-        "unitId": {
-          "type": "string",
-          "description": "One of the 8 Grade 4 math unit IDs.",
-          "pattern": "^(mixed|div|frac|dec|time|approx|area|angle)$"
-        },
-        "title": {
-          "type": "string",
-          "description": "Question title.",
-          "maxLength": 120
-        },
-        "story": {
-          "type": "string",
-          "description": "Question prompt text.",
-          "maxLength": 600
-        },
-        "problemJson": {
-          "type": "string",
-          "description": "Serialized question object JSON for retry.",
-          "maxLength": 10000
-        },
-        "lastMistake": {
-          "type": "string",
-          "description": "Most recent incorrect student input.",
-          "maxLength": 200
-        },
-        "count": {
-          "type": "integer",
-          "description": "Number of times this question was missed."
-        },
-        "savedAt": {
-          "type": "string",
-          "description": "Date string when recorded.",
-          "maxLength": 40
-        }
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "questionKey": { "type": "string", "maxLength": 120 },
+        "unitId": { "type": "string", "pattern": "^(mixed|div|frac|dec|time|approx|area|angle)$" },
+        "title": { "type": "string", "maxLength": 120 },
+        "story": { "type": "string", "maxLength": 600 },
+        "problemJson": { "type": "string", "maxLength": 10000 },
+        "lastMistake": { "type": "string", "maxLength": 200 },
+        "count": { "type": "integer" },
+        "savedAt": { "type": "string", "maxLength": 40 }
       },
       "required": ["ownerId", "questionKey", "unitId", "title", "story", "problemJson", "lastMistake", "count", "savedAt"]
     },
     "UserProgress": {
       "title": "User Progress",
-      "description": "Cross-device learning progress and UI preferences for an authenticated user.",
+      "description": "Cross-device learning progress, daily 5-question mission state, unlocked Ami costumes, and reading preferences.",
       "type": "object",
       "properties": {
-        "ownerId": {
-          "type": "string",
-          "description": "UID of the authenticated owner (matches document ID).",
-          "maxLength": 128
-        },
-        "stars": {
-          "type": "integer",
-          "description": "Accumulated growth-mindset stars."
-        },
-        "solvedTotal": {
-          "type": "integer",
-          "description": "Total completed practice problems."
-        },
-        "publisher": {
-          "type": "string",
-          "description": "Preferred Taiwan textbook publisher.",
-          "pattern": "^(kanghsuan|hanlin|nanyi)$"
-        },
-        "fontSize": {
-          "type": "string",
-          "description": "Preferred font scale.",
-          "pattern": "^(normal|large|xlarge)$"
-        },
-        "theme": {
-          "type": "string",
-          "description": "Preferred color theme.",
-          "pattern": "^(light|dark)$"
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "ISO timestamp string.",
-          "maxLength": 40
-        }
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "stars": { "type": "integer" },
+        "solvedTotal": { "type": "integer" },
+        "publisher": { "type": "string", "pattern": "^(kanghsuan|hanlin|nanyi)$" },
+        "fontSize": { "type": "string", "pattern": "^(normal|large|xlarge)$" },
+        "theme": { "type": "string", "pattern": "^(light|dark)$" },
+        "dailyDate": { "type": "string", "maxLength": 20 },
+        "dailyCount": { "type": "integer" },
+        "dailyBonusClaimed": { "type": "boolean" },
+        "equippedAccessory": { "type": "string", "pattern": "^(none|cap|glasses|crown|wizard|astronaut)$" },
+        "unlockedItems": { "type": "array", "description": "List of unlocked Ami accessory IDs (max 10)." },
+        "updatedAt": { "type": "string", "maxLength": 40 }
       },
-      "required": ["ownerId", "stars", "solvedTotal", "publisher", "fontSize", "theme", "updatedAt"]
+      "required": [
+        "ownerId", "stars", "solvedTotal", "publisher", "fontSize", "theme",
+        "dailyDate", "dailyCount", "dailyBonusClaimed", "equippedAccessory", "unlockedItems", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -148,7 +67,7 @@
     },
     "/userProgress/{userId}": {
       "schema": "UserProgress",
-      "description": "Per-user learning statistics and reading preferences."
+      "description": "Per-user learning statistics, daily mission, costumes, and reading preferences."
     }
   }
 }

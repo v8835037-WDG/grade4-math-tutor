@@ -75,6 +75,7 @@ const VALID_UNITS = new Set(["mixed", "div", "frac", "dec", "time", "approx", "a
 const VALID_PUBLISHERS = new Set(["kanghsuan", "hanlin", "nanyi"]);
 const VALID_FONTS = new Set(["normal", "large", "xlarge"]);
 const VALID_THEMES = new Set(["light", "dark"]);
+const VALID_ACCESSORIES = new Set(["none", "cap", "glasses", "crown", "wizard", "astronaut"]);
 
 function clampStr(val, maxLen) {
   return String(val == null ? "" : val).slice(0, maxLen);
@@ -164,9 +165,7 @@ function subscribeAccountData(callbacks) {
               isCustom: true,
               createdAt: d.createdAt || ""
             });
-          } catch (_) {
-            // Skip malformed serialized doc
-          }
+          } catch (_) {}
         });
         items.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
         callbacks.onCustomQuestions(items);
@@ -286,8 +285,10 @@ async function saveWrongItem(problem, lastMistake, existingItem = null) {
   if (!auth.currentUser) return { ok: false, skippedUnauth: true };
   const uid = auth.currentUser.uid;
   const unitId = VALID_UNITS.has(problem.unitId) ? problem.unitId : "mixed";
-  const safeKey = clampStr(problem.id || `${unitId}-${problem.title}`, 120).replace(/[^a-zA-Z0-9_-]/g, "_");
-  const docId = existingItem && existingItem.firestoreId ? existingItem.firestoreId : `${uid}_${safeKey}`.slice(0, 120);
+  const safeKey = clampStr(problem.id || `${unitId}-${problem.title}`, 80).replace(/[^a-zA-Z0-9_-]/g, "_") || "item";
+  const docId = existingItem && existingItem.firestoreId && existingItem.firestoreId.startsWith(`${uid}_`)
+    ? existingItem.firestoreId
+    : `${uid}_${safeKey}`.slice(0, 120);
   const path = `wrongItems/${docId}`;
 
   const payload = {
@@ -324,10 +325,30 @@ async function deleteWrongItem(firestoreId) {
   }
 }
 
-async function saveUserProgress({ stars, solvedTotal, publisher, fontSize, theme }) {
+async function saveUserProgress({
+  stars,
+  solvedTotal,
+  publisher,
+  fontSize,
+  theme,
+  dailyDate,
+  dailyCount,
+  dailyBonusClaimed,
+  equippedAccessory,
+  unlockedItems
+}) {
   if (!auth.currentUser) return { ok: false, skippedUnauth: true };
   const uid = auth.currentUser.uid;
   const path = `userProgress/${uid}`;
+
+  const safeUnlocked = Array.from(
+    new Set(["none", ...(Array.isArray(unlockedItems) ? unlockedItems : [])].filter(id => VALID_ACCESSORIES.has(id)))
+  ).slice(0, 10);
+
+  const safeEquipped = VALID_ACCESSORIES.has(equippedAccessory) && safeUnlocked.includes(equippedAccessory)
+    ? equippedAccessory
+    : "none";
+
   const payload = {
     ownerId: uid,
     stars: clampInt(stars, 0, 1000000),
@@ -335,6 +356,11 @@ async function saveUserProgress({ stars, solvedTotal, publisher, fontSize, theme
     publisher: VALID_PUBLISHERS.has(publisher) ? publisher : "kanghsuan",
     fontSize: VALID_FONTS.has(fontSize) ? fontSize : "large",
     theme: VALID_THEMES.has(theme) ? theme : "light",
+    dailyDate: clampStr(dailyDate || new Date().toISOString().slice(0, 10), 20),
+    dailyCount: clampInt(dailyCount, 0, 1000),
+    dailyBonusClaimed: Boolean(dailyBonusClaimed),
+    equippedAccessory: safeEquipped,
+    unlockedItems: safeUnlocked,
     updatedAt: new Date().toISOString().slice(0, 40)
   };
 

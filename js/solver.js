@@ -1,14 +1,14 @@
 /* ==========================================================================
-   台灣 108 課綱國小四年級數學運算引擎 (Pedagogical Solver Engine)
+   台灣 108 課綱國小四年級數學運算引擎 (Pedagogical Solver Engine v2)
    嚴格遵守台灣國小現場教法：
    - R-4-1 / R-4-2：整數四則逐次減項（禁負數、禁未知數 x、禁連等式）
    - N-4-2：多位數直式除法、末位消 0 餘數還原、估商與驗算
-   - N-4-5 / N-4-6：帶分數向整數借 1 法、不強迫約分、禁複雜異分母通分
+   - N-4-5 / N-4-6：帶分數向整數借 1、假分數↔帶分數、分數×整數、等值分數
    - N-4-7：二位小數加減對齊小數點、小數 × 整數末位靠右（禁小數 × 小數）
    - N-4-13：時間複名數 60 進位與 24 小時制
    - N-4-1 / N-4-4：一億以內大數四位分級與概數三法（四捨五入／無條件進入／捨去）
    - N-4-11 / S-4-3：長方形／正方形周長與面積
-   - S-4-1 / S-4-2：角度合成（直角/平角/周角）與鐘面旋轉角
+   - S-4-1 / S-4-2：角度合成（直角/平角/周角）與鐘面順／逆時針旋轉角
    ========================================================================== */
 
 (function (global) {
@@ -324,13 +324,17 @@
     };
   }
 
-  // 3. 帶分數加減（向整數借 1・不強迫約分）
+  // 3. 帶分數加減（向整數借 1・不強迫約分・支援簡單等值分數）
   function solveMixedFractionTW(w1, n1, d1, op, w2, n2, d2) {
     w1 = Number(w1); n1 = Number(n1); d1 = Number(d1);
     w2 = Number(w2); n2 = Number(n2); d2 = Number(d2);
     if ([w1, n1, d1, w2, n2, d2].some(v => !Number.isInteger(v)) || d1 <= 1 || d2 <= 1 || w1 < 0 || w2 < 0 || n1 < 0 || n2 < 0) {
       return { ok: false, blocked: false, reason: "請輸入正確的正整數與分母（分母需大於 1）。" };
     }
+    const origD1 = d1;
+    const origD2 = d2;
+    const steps = [];
+
     if (d1 !== d2) {
       const big = Math.max(d1, d2);
       const small = Math.min(d1, d2);
@@ -343,14 +347,28 @@
         };
       }
       const mult = big / small;
-      if (d1 < d2) { n1 *= mult; d1 = big; }
-      else { n2 *= mult; d2 = big; }
+      if (d1 < d2) {
+        steps.push({
+          label: `步驟 0：利用等值分數，把分母 ${d1} 換成分母 ${big}（分子分母同乘 ${mult}）`,
+          summary: `${n1}/${d1} = ${n1 * mult}/${big}`,
+          w: w1, n: n1 * mult, d: big
+        });
+        n1 *= mult;
+        d1 = big;
+      } else {
+        steps.push({
+          label: `步驟 0：利用等值分數，把分母 ${d2} 換成分母 ${big}（分子分母同乘 ${mult}）`,
+          summary: `${n2}/${d2} = ${n2 * mult}/${big}`,
+          w: w2, n: n2 * mult, d: big
+        });
+        n2 *= mult;
+        d2 = big;
+      }
     }
 
     const den = d1;
     const total1 = w1 * den + n1;
     const total2 = w2 * den + n2;
-    const steps = [];
     let resW = 0, resN = 0, borrowed = false, carried = false;
 
     if (op === "+") {
@@ -409,10 +427,66 @@
       ok: true,
       type: "frac",
       w1, n1, w2, n2, den, op,
+      origD1, origD2,
       resW, resN,
       borrowed, carried,
       isReducible: resN > 0 && gcd(resN, den) > 1,
       steps,
+      standardCode: origD1 !== origD2 ? "N-4-6" : "N-4-5"
+    };
+  }
+
+  // 3B. 分數 × 整數 或 假分數↔帶分數 視覺解答
+  function solveFractionSpecialTW(mode, w, n, d, mult = 1) {
+    w = Number(w); n = Number(n); d = Number(d); mult = Number(mult);
+    if (mode === "improper-to-mixed") {
+      const resW = Math.floor(n / d);
+      const resN = n % d;
+      return {
+        ok: true,
+        type: "frac-special",
+        mode,
+        w1: 0, n1: n, den: d,
+        resW, resN,
+        title: "假分數換帶分數（用除法）",
+        steps: [
+          { label: "步驟 1：分子 ÷ 分母", summary: `${n} ÷ ${d} = ${resW} ... ${resN}`, w: 0, n, d },
+          { label: "步驟 2：商當整數、餘數當分子（分母不變）", summary: `商是 ${resW}、餘數是 ${resN}、分母維持 ${d}`, w: resW, n: resN, d }
+        ],
+        standardCode: "N-4-5"
+      };
+    }
+    if (mode === "mixed-to-improper") {
+      const totalN = w * d + n;
+      return {
+        ok: true,
+        type: "frac-special",
+        mode,
+        w1: w, n1: n, den: d,
+        resW: 0, resN: totalN,
+        title: "帶分數換假分數",
+        steps: [
+          { label: `步驟 1：把 ${w} 個整數全部切成 ${d} 等份`, summary: `${w} × ${d} = ${w * d}（片）`, w, n, d },
+          { label: "步驟 2：加上原本的分子", summary: `${w * d} + ${n} = ${totalN} → ${totalN}/${d}`, w: 0, n: totalN, d }
+        ],
+        standardCode: "N-4-5"
+      };
+    }
+    // mul-int: (n/d) × mult
+    const rawN = n * mult;
+    const resW = Math.floor(rawN / d);
+    const resN = rawN % d;
+    return {
+      ok: true,
+      type: "frac-special",
+      mode: "mul-int",
+      w1: 0, n1: n, den: d, mult,
+      resW, resN,
+      title: `分數 × 整數倍（分母不變，分子乘整數）`,
+      steps: [
+        { label: "步驟 1：分母不變，分子乘以整數", summary: `${n} × ${mult} = ${rawN} → 得到 ${rawN}/${d}`, w: 0, n: rawN, d },
+        ...(resW > 0 ? [{ label: "步驟 2：假分數換成帶分數", summary: `${rawN} ÷ ${d} = ${resW} ... ${resN}`, w: resW, n: resN, d }] : [])
+      ],
       standardCode: "N-4-5"
     };
   }
@@ -540,7 +614,7 @@
   // 6. 大數與概數三法（N-4-1 / N-4-4）
   function solveApproxTW(num, method, placeUnit) {
     num = Number(num);
-    placeUnit = Number(placeUnit); // 10, 100, 1000, 10000
+    placeUnit = Number(placeUnit);
     if (!Number.isInteger(num) || num < 0 || num >= 100000000) {
       return { ok: false, blocked: true, guardrail: "一億以內的數（N-4-1）", reason: "小四大數範圍為一億（100,000,000）以內的非負整數喔！" };
     }
@@ -574,7 +648,6 @@
       }
     }
 
-    // Taiwan 4-digit grouping: 萬級 | 個級
     const wan = Math.floor(num / 10000);
     const ge = num % 10000;
     const twGrouping = wan > 0 ? `${wan}萬 ${String(ge).padStart(4, "0")}` : String(ge);
@@ -627,33 +700,37 @@
     };
   }
 
-  // 8. 角度合成與鐘面旋轉角（S-4-1 / S-4-2）
-  function solveAngleTW(mode, v1, v2) {
+  // 8. 角度合成與鐘面順／逆時針旋轉角（S-4-1 / S-4-2）
+  function solveAngleTW(mode, v1, v2, direction = "cw") {
     v1 = Number(v1);
     v2 = Number(v2);
     if (mode === "clock") {
-      // v1: start hour (1-12), v2: steps in clock hours (1-11)
       if (!Number.isInteger(v1) || !Number.isInteger(v2) || v1 < 1 || v1 > 12 || v2 < 1 || v2 > 12) {
         return { ok: false, blocked: false, reason: "起點請填 1～12，移動大格數請填 1～12。" };
       }
-      const endHour = ((v1 - 1 + v2) % 12) + 1;
+      const isCCW = direction === "ccw";
+      const endHour = isCCW
+        ? ((((v1 - 1 - v2) % 12) + 12) % 12) + 1
+        : ((v1 - 1 + v2) % 12) + 1;
       const degrees = v2 * 30;
       const kind = degrees === 90 ? "直角" : degrees === 180 ? "平角" : degrees === 360 ? "周角" : degrees < 90 ? "銳角" : "鈍角";
+      const dirLabel = isCCW ? "逆時針" : "順時針";
       return {
         ok: true,
         type: "angle",
         mode: "clock",
+        direction: isCCW ? "ccw" : "cw",
+        dirLabel,
         startHour: v1,
         steps: v2,
         endHour,
         degrees,
         kind,
         formula: `30° × ${v2} = ${degrees}°`,
-        explanation: `鐘面一圈 360° 平分成 12 大格，每 1 大格是 30°；從 ${v1} 順時針轉 ${v2} 大格到 ${endHour}，共轉了 ${degrees}°（${kind}）。`,
+        explanation: `鐘面一圈 360° 平分成 12 大格，每 1 大格是 30°；從 ${v1} 沿${dirLabel}方向轉 ${v2} 大格到 ${endHour}，共轉了 ${degrees}°（${kind}）。`,
         standardCode: "S-4-2"
       };
     } else {
-      // supplementary / complementary: v1 = baseAngle (90 or 180), v2 = knownAngle
       if (![90, 180, 360].includes(v1) || !Number.isInteger(v2) || v2 <= 0 || v2 >= v1) {
         return { ok: false, blocked: false, reason: "基準角請選 90°（直角）、180°（平角）或 360°（周角），已知角需小於基準角。" };
       }
@@ -679,6 +756,7 @@
     solveMixedOpsTW,
     solveLongDivisionTW,
     solveMixedFractionTW,
+    solveFractionSpecialTW,
     solveDecimalTW,
     solveTimeTW,
     solveApproxTW,

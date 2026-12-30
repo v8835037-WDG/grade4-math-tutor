@@ -6,7 +6,7 @@ rules_version = '2';
 //            title: string (required, 1..120), story: string (required, 0..600),
 //            solverJson: string (required, 0..2000), stepsJson: string (required, 2..8000),
 //            createdAt: string (required, immutable, 1..40)
-// 2. Collection wrongItems (ID: {uid}_{safeKey}) ->
+// 2. Collection wrongItems (ID: {uid}_{safeKey}, max 120) ->
 //    fields: ownerId: string (required, immutable, 1..128), questionKey: string (required, immutable, 1..120),
 //            unitId: string (required, enum 8 units), title: string (required, 1..120),
 //            story: string (required, 0..600), problemJson: string (required, 2..10000),
@@ -16,18 +16,21 @@ rules_version = '2';
 //    fields: ownerId: string (required, immutable, == userId), stars: int (required, 0..1000000),
 //            solvedTotal: int (required, 0..1000000), publisher: string (required, enum),
 //            fontSize: string (required, enum), theme: string (required, enum),
+//            dailyDate: string (required, 1..20), dailyCount: int (required, 0..1000),
+//            dailyBonusClaimed: bool (required), equippedAccessory: string (required, enum, in unlockedItems),
+//            unlockedItems: list (required, unique strings, 1..10, contains 'none'),
 //            updatedAt: string (required, 1..40)
 //
 // Access Matrix:
 // - customQuestions: get/list/delete -> owner (resource.data.ownerId == request.auth.uid);
 //   create -> authenticated owner (request.resource.data.ownerId == request.auth.uid);
-//   update -> owner (mutable: unitId, title, story, solverJson, stepsJson; immutable: ownerId, createdAt).
+//   update -> owner (immutable: ownerId, createdAt).
 // - wrongItems: get/list/delete -> owner (resource.data.ownerId == request.auth.uid);
-//   create -> authenticated owner (request.resource.data.ownerId == request.auth.uid);
-//   update -> owner (mutable: unitId, title, story, problemJson, lastMistake, count, savedAt; immutable: ownerId, questionKey).
+//   create -> authenticated owner with UID-prefixed wrongId (`{uid}_...`) and ownerId == request.auth.uid;
+//   update -> owner (immutable: ownerId, questionKey).
 // - userProgress: get/delete -> owner (userId == request.auth.uid); list -> denied;
 //   create -> owner (request.resource.data.ownerId == userId);
-//   update -> owner (mutable: stars, solvedTotal, publisher, fontSize, theme, updatedAt; immutable: ownerId).
+//   update -> owner (immutable: ownerId).
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -67,6 +70,10 @@ service cloud.firestore {
       return val is string && val.matches('^(light|dark)$');
     }
 
+    function isValidAccessory(val) {
+      return val is string && val.matches('^(none|cap|glasses|crown|wizard|astronaut)$');
+    }
+
     function isValidCustomQuestion(data) {
       return hasRequiredFields(data, ['ownerId', 'unitId', 'title', 'story', 'solverJson', 'stepsJson', 'createdAt'])
         && hasOnlyAllowedFields(data, ['ownerId', 'unitId', 'title', 'story', 'solverJson', 'stepsJson', 'createdAt'])
@@ -94,14 +101,29 @@ service cloud.firestore {
     }
 
     function isValidUserProgress(data) {
-      return hasRequiredFields(data, ['ownerId', 'stars', 'solvedTotal', 'publisher', 'fontSize', 'theme', 'updatedAt'])
-        && hasOnlyAllowedFields(data, ['ownerId', 'stars', 'solvedTotal', 'publisher', 'fontSize', 'theme', 'updatedAt'])
+      return hasRequiredFields(data, [
+          'ownerId', 'stars', 'solvedTotal', 'publisher', 'fontSize', 'theme',
+          'dailyDate', 'dailyCount', 'dailyBonusClaimed', 'equippedAccessory', 'unlockedItems', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields(data, [
+          'ownerId', 'stars', 'solvedTotal', 'publisher', 'fontSize', 'theme',
+          'dailyDate', 'dailyCount', 'dailyBonusClaimed', 'equippedAccessory', 'unlockedItems', 'updatedAt'
+        ])
         && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
         && data.stars is int && data.stars >= 0 && data.stars <= 1000000
         && data.solvedTotal is int && data.solvedTotal >= 0 && data.solvedTotal <= 1000000
         && isValidPublisher(data.publisher)
         && isValidFontSize(data.fontSize)
         && isValidTheme(data.theme)
+        && data.dailyDate is string && data.dailyDate.size() >= 1 && data.dailyDate.size() <= 20
+        && data.dailyCount is int && data.dailyCount >= 0 && data.dailyCount <= 1000
+        && data.dailyBonusClaimed is bool
+        && isValidAccessory(data.equippedAccessory)
+        && data.unlockedItems is list
+        && data.unlockedItems.size() >= 1 && data.unlockedItems.size() <= 10
+        && data.unlockedItems.toSet().size() == data.unlockedItems.size()
+        && ('none' in data.unlockedItems)
+        && (data.equippedAccessory in data.unlockedItems)
         && data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 40;
     }
 
@@ -120,6 +142,9 @@ service cloud.firestore {
     match /wrongItems/{wrongId} {
       allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
       allow create: if isAuthenticated()
+        && wrongId.size() <= 120
+        && wrongId.size() > request.auth.uid.size() + 1
+        && wrongId[0:request.auth.uid.size() + 1] == request.auth.uid + '_'
         && request.resource.data.ownerId == request.auth.uid
         && isValidWrongItem(request.resource.data);
       allow update: if isAuthenticated()

@@ -1,8 +1,9 @@
 /* ==========================================================================
-   阿米數學學伴主控制器 (Application Controller)
-   - 八大台灣 108 課綱小四單元 & 三家教科書版本（康軒／翰林／南一）
-   - Google 帳號登入與跨電腦雲端即時同步（自訂題庫、錯題本、思考星與閱讀偏好）
-   - 內建「無限隨機出題」、「當小老師抓錯」、「智慧錯題本」、「自訂算式工坊」
+   阿米數學學伴主控制器 v2 (Application Controller)
+   - 支援「🌈 綜合隨機挑戰（全八大單元輪抽＋考前範圍勾選）」與單一單元精熟
+   - 43+ 種防重複題型＋平板手寫草稿紙＋中文語音朗讀
+   - 每日 5 題探險任務寶箱＋阿米 6 款造型換裝衣櫃
+   - 全 8 單元自動產生步驟新增題目＋Google 帳號跨電腦雲端即時同步
    ========================================================================== */
 
 (function () {
@@ -11,47 +12,40 @@
   const S = window.MathSolverTW;
   const R = window.MathRenderersTW;
   const G = window.MathGeneratorTW;
+  const Tools = window.AmiTools;
   const Cloud = window.AmiCloud;
   const $ = id => document.getElementById(id);
 
   const PUBLISHER_UNITS = {
     kanghsuan: {
-      mixed: "四上・整數四則",
-      div: "四上・多位數除法",
-      frac: "四下・分數加減",
-      dec: "四下・二位小數",
-      time: "四下・時間計算",
-      approx: "四下・概數",
-      area: "四下・周長與面積",
-      angle: "四上・角度與旋轉"
+      mixed: "四上・整數四則", div: "四上・多位數除法", frac: "四下・分數加減",
+      dec: "四下・二位小數", time: "四下・時間計算", approx: "四下・概數",
+      area: "四下・周長與面積", angle: "四上・角度與旋轉"
     },
     hanlin: {
-      mixed: "四上・整數四則運算",
-      div: "四上・乘法與除法",
-      frac: "四上・假分數與帶分數",
-      dec: "四下・小數加減與乘法",
-      time: "四下・時間加減",
-      approx: "四下・大數與概數",
-      area: "四下・周長與面積",
-      angle: "四上・角度"
+      mixed: "四上・整數四則運算", div: "四上・乘法與除法", frac: "四上・假分數與帶分數",
+      dec: "四下・小數加減與乘法", time: "四下・時間加減", approx: "四下・大數與概數",
+      area: "四下・周長與面積", angle: "四上・角度"
     },
     nanyi: {
-      mixed: "四上・整數四則",
-      div: "四上・除法",
-      frac: "四上・分數",
-      dec: "四下・小數",
-      time: "四下・時間計算",
-      approx: "四下・概數",
-      area: "四下・面積與周長",
-      angle: "四上・角度"
+      mixed: "四上・整數四則", div: "四上・除法", frac: "四上・分數",
+      dec: "四下・小數", time: "四下・時間計算", approx: "四下・概數",
+      area: "四下・面積與周長", angle: "四上・角度"
     }
   };
 
+  const COSTUMES = [
+    { id: "none", name: "原味阿米", cost: 0, desc: "最親切的數學探險夥伴！" },
+    { id: "cap", name: "探險鴨舌帽", cost: 5, desc: "戴上鴨舌帽去數學島冒險！" },
+    { id: "glasses", name: "學霸圓眼鏡", cost: 10, desc: "一眼看穿題目陷阱的超能力！" },
+    { id: "crown", name: "數學小國王", cost: 20, desc: "閃亮亮的黃金皇冠！" },
+    { id: "wizard", name: "魔法師尖帽", cost: 30, desc: "用四則運算魔法破解難題！" },
+    { id: "astronaut", name: "太空探險盔", cost: 45, desc: "飛向一億數字宇宙的終極造型！" }
+  ];
+
   const UNIT_META = [
     {
-      id: "mixed",
-      label: "四則併式",
-      code: "R-4-1",
+      id: "mixed", label: "四則併式", code: "R-4-1",
       guardrails: [
         { title: "逐次減項（遞等式）格式", desc: "每行只算一步、等號對齊左側，主動糾正連等式錯誤。" },
         { title: "四則順序約定", desc: "括號先算 → 先乘除後加減 → 同層級由左而右。" },
@@ -69,13 +63,11 @@
       }
     },
     {
-      id: "div",
-      label: "二位數除法",
-      code: "N-4-2",
+      id: "div", label: "二位數除法", code: "N-4-2",
       guardrails: [
         { title: "橫式餘數「...」格式", desc: "記錄為商 ... 餘數，不寫成小數。" },
         { title: "末位消 0 餘數還原", desc: "商不變，但餘數必須補回被劃掉的 0！" },
-        { title: "估商與驗算", desc: "把除數看成整十數試商，並用「商 × 除數 + 餘數 = 被除數」驗算。" }
+        { title: "估商、餘數進 1 應用與驗算", desc: "把除數看成整十數試商，並用「商 × 除數 + 餘數 = 被除數」驗算。" }
       ],
       bugChallenge: {
         title: "阿米算 450 ÷ 20 = 22 ... 1？",
@@ -88,13 +80,11 @@
       }
     },
     {
-      id: "frac",
-      label: "帶分數加減",
-      code: "N-4-5",
+      id: "frac", label: "分數帶分數", code: "N-4-5",
       guardrails: [
         { title: "向整數借 1 換成分母/分母", desc: "分數借 1 看分母，絕不是借 10！" },
         { title: "小四不強迫約分", desc: "五年級才學最簡分數約分，小四答未約分等值答案亦給滿分。" },
-        { title: "禁止複雜異分母通分", desc: "僅限同分母或簡單倍數等值分數。" }
+        { title: "分數乘整數與簡單等值分數", desc: "分母不變只乘分子；僅限簡單倍數分母等值轉換。" }
       ],
       bugChallenge: {
         title: "阿米借位把 4又1/7 換成 3又11/7？",
@@ -107,9 +97,7 @@
       }
     },
     {
-      id: "dec",
-      label: "二位小數",
-      code: "N-4-7",
+      id: "dec", label: "二位小數", code: "N-4-7",
       guardrails: [
         { title: "加減法：小數點垂直對齊", desc: "整數減小數要主動補 .00。" },
         { title: "小數 × 整數：末位靠右對齊", desc: "先當整數算，再數小數位數點小數點，末尾 0 可劃掉。" },
@@ -126,9 +114,7 @@
       }
     },
     {
-      id: "time",
-      label: "時間60進位",
-      code: "N-4-13",
+      id: "time", label: "時間60進位", code: "N-4-13",
       guardrails: [
         { title: "60 進位／24 進位直式", desc: "借 1 小時 = 借 60 分，滿 60 分進 1 小時。" },
         { title: "跨午轉 24 小時制", desc: "上午與下午相減前先統一轉 24 小時制。" }
@@ -144,9 +130,7 @@
       }
     },
     {
-      id: "approx",
-      label: "大數與概數",
-      code: "N-4-4",
+      id: "approx", label: "大數與概數", code: "N-4-4",
       guardrails: [
         { title: "台灣四位一分級", desc: "以萬級｜個級四位分節，不用英文三位一撇。" },
         { title: "概數三法對應生活情境", desc: "區分四捨五入、無條件進入（付錢／搭車）、無條件捨去（最多買幾件／提款），並使用 ≈。" }
@@ -162,12 +146,10 @@
       }
     },
     {
-      id: "area",
-      label: "周長與面積",
-      code: "N-4-11",
+      id: "area", label: "周長與面積", code: "N-4-11",
       guardrails: [
         { title: "區分周長 vs 面積", desc: "周長＝外框繞一圈長度（公尺/公分）；面積＝內部鋪滿大小（平方公尺/平方公分）。" },
-        { title: "長方形周長忘記乘 2 診斷", desc: "提醒長方形有兩條長與兩條寬：(長 + 寬) × 2。" }
+        { title: "單位換算 1 平方公尺 = 10000 平方公分", desc: "提醒長寬皆為 100 公分，面積為 100 × 100。" }
       ],
       bugChallenge: {
         title: "阿米把長 6、寬 4 的長方形周長算成 24 公分？",
@@ -180,12 +162,10 @@
       }
     },
     {
-      id: "angle",
-      label: "角度與旋轉",
-      code: "S-4-1",
+      id: "angle", label: "角度與旋轉", code: "S-4-1",
       guardrails: [
         { title: "直角 90° / 平角 180° / 周角 360°", desc: "利用角的合成與拆分求未知角。" },
-        { title: "鐘面旋轉角每大格 30°", desc: "區分順時針與逆時針，一圈 12 大格 = 360°。" }
+        { title: "鐘面順／逆時針旋轉角每大格 30°", desc: "一圈 12 大格 = 360°，注意區分順時針與逆時針方向。" }
       ],
       bugChallenge: {
         title: "指針從 12 順時針轉到 3，阿米算成 30°？",
@@ -194,56 +174,27 @@
         checkFix: v => v.includes("90") || v.includes("直角") || v.includes("30×3") || v.includes("30 × 3"),
         wrongFeedback: "鐘面 12 到 3 看起來剛好是一個 L 形的「直角」喔！每 1 大格是 30°，3 大格要乘 3！",
         successReply: "原來如此 🕒！每大格 30°，轉 3 大格就是 `30° × 3 = 90°`（直角）！",
-        solver: { type: "angle", mode: "clock", v1: 12, v2: 3 }
+        solver: { type: "angle", mode: "clock", v1: 12, v2: 3, direction: "cw" }
       }
-    }
-  ];
-
-  const FALLBACK_QUESTIONS = [
-    {
-      id: "fb-mixed-1",
-      unitId: "mixed",
-      title: "餅乾分朋友（括號併式）",
-      story: "一盒餅乾有 24 片，妹妹吃了 6 片，剩下的平分給 3 個朋友，每人分到幾片？",
-      solver: { type: "mixed", expr: "(24 - 6) ÷ 3" },
-      steps: [
-        {
-          botPrompt: "原本 24 片餅乾，妹妹吃掉 6 片，剩下的平分給 3 人。寫成「一個併式」應該選哪一個？",
-          choices: ["(24 - 6) ÷ 3", "24 - 6 ÷ 3", "24 - 6 = 18 ÷ 3"],
-          expected: ["(24-6)÷3", "(24-6)/3"],
-          hints: ["L1 提示：要先算「剩下的餅乾」才能平分喔！", "L2 提示：把要先算的減法加上括號！"],
-          misconceptions: [{ contains: "=", reply: "抓到連等式錯誤！不能把兩個等號寫成一排，改用括號合併喔！" }],
-          successReply: "太棒了！加上括號 `(24 - 6) ÷ 3` 就能先算剩下的餅乾 ✨"
-        },
-        {
-          botPrompt: "逐次減項第一步：先算括號裡 `24 - 6` 是多少？",
-          choices: ["18", "16", "30"],
-          expected: ["18"],
-          hints: ["L1 提示：24 減掉 6 剩多少？"],
-          misconceptions: [],
-          successReply: "答對了！寫成 `= 18 ÷ 3`！"
-        },
-        {
-          botPrompt: "最後一步：`18 ÷ 3` 等於幾片？",
-          choices: ["6", "5", "7"],
-          expected: ["6", "6片"],
-          hints: ["L1 提示：3 × 6 = 18！"],
-          misconceptions: [],
-          successReply: "破關成功 🎉 每人分到 6 片餅乾！"
-        }
-      ]
     }
   ];
 
   const FONT_SIZE_ORDER = ["large", "xlarge", "normal"];
   const FONT_SIZE_LABELS = { normal: "標準", large: "大", xlarge: "特大" };
+  const DAILY_GOAL = 5;
+
+  function todayStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
 
   const state = {
     user: null,
     publisher: "kanghsuan",
     fontSize: "large",
     theme: "light",
-    unitId: "mixed",
+    unitId: "all", // Default to 🌈 綜合挑戰 so clicking 隨機出新題 cycles across ALL 8 units!
+    selectedScope: G.ALL_UNIT_IDS.slice(),
     mode: "guide",
     repoQuestions: [],
     customQuestions: [],
@@ -255,6 +206,11 @@
     hadMistakeInCurrent: false,
     stars: 0,
     solvedTotal: 0,
+    dailyDate: todayStr(),
+    dailyCount: 0,
+    dailyBonusClaimed: false,
+    equippedAccessory: "none",
+    unlockedItems: ["none"],
     wrongBook: [],
     secondsElapsed: 0,
     activeInspectorTab: "bank",
@@ -262,7 +218,9 @@
     traces: []
   };
 
-  /* ---------------- Theme, Font Size & Auth UI ---------------- */
+  let scratchpadApi = null;
+
+  /* ---------------- Theme, Font, Mascot & Mission UI ---------------- */
   function showAuthAlert(html) {
     const el = $("authAlertBanner");
     if (!html) {
@@ -274,10 +232,80 @@
     el.classList.remove("hidden");
   }
 
+  function renderMascotHeader() {
+    $("headerMascotSlot").innerHTML = R.renderAmiMascotSvg(state.equippedAccessory, 44);
+  }
+
+  function renderDailyMission() {
+    if (state.dailyDate !== todayStr()) {
+      state.dailyDate = todayStr();
+      state.dailyCount = 0;
+      state.dailyBonusClaimed = false;
+    }
+    const capped = Math.min(DAILY_GOAL, state.dailyCount);
+    $("missionStarsSlot").textContent = "⭐".repeat(capped) + "☆".repeat(DAILY_GOAL - capped);
+    $("missionCountLabel").textContent = `${capped} / ${DAILY_GOAL} 題`;
+
+    const canClaim = capped >= DAILY_GOAL && !state.dailyBonusClaimed;
+    $("claimChestBtn").classList.toggle("hidden", !canClaim);
+    $("missionDoneTag").classList.toggle("hidden", !state.dailyBonusClaimed);
+  }
+
+  function renderWardrobeModal() {
+    $("wardrobeStarsDisplay").textContent = `⭐ ${state.stars}`;
+    $("wardrobeGrid").innerHTML = COSTUMES.map(c => {
+      const unlocked = state.unlockedItems.includes(c.id);
+      const equipped = state.equippedAccessory === c.id;
+      const canBuy = !unlocked && state.stars >= c.cost;
+      let btnHtml = "";
+      if (equipped) {
+        btnHtml = `<span style="font-size:0.84rem;font-weight:800;color:var(--primary)">✓ 穿戴中</span>`;
+      } else if (unlocked) {
+        btnHtml = `<button data-equip="${c.id}" class="btn btn-sm btn-primary">換上造型</button>`;
+      } else {
+        btnHtml = `<button data-unlock="${c.id}" class="btn btn-sm ${canBuy ? "btn-primary" : ""}" ${canBuy ? "" : "disabled style='opacity:0.55;cursor:not-allowed'"}>🔓 ${c.cost}⭐ 解鎖</button>`;
+      }
+      return `
+        <div class="costume-card ${equipped ? "equipped" : ""}">
+          ${R.renderAmiMascotSvg(c.id, 66)}
+          <div style="font-weight:800;font-size:0.94rem">${c.name}</div>
+          <div style="font-size:0.78rem;color:var(--text-muted);min-height:32px">${c.desc}</div>
+          ${btnHtml}
+        </div>
+      `;
+    }).join("");
+
+    $("wardrobeGrid").querySelectorAll("[data-equip]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.equippedAccessory = btn.dataset.equip;
+        renderMascotHeader();
+        renderWardrobeModal();
+        syncProgressToCloud();
+        addTrace("阿米換裝", `換上「${COSTUMES.find(x => x.id === state.equippedAccessory).name}」`, "ok");
+      });
+    });
+
+    $("wardrobeGrid").querySelectorAll("[data-unlock]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const c = COSTUMES.find(x => x.id === btn.dataset.unlock);
+        if (!c || state.stars < c.cost) return;
+        state.stars -= c.cost;
+        if (!state.unlockedItems.includes(c.id)) state.unlockedItems.push(c.id);
+        state.equippedAccessory = c.id;
+        $("starCount").textContent = state.stars;
+        renderMascotHeader();
+        renderWardrobeModal();
+        syncProgressToCloud();
+        addTrace("解鎖新造型", `花費 ${c.cost}⭐ 解鎖「${c.name}」`, "ok");
+      });
+    });
+  }
+
   function applyTheme(theme, syncCloud = false) {
     state.theme = theme === "dark" ? "dark" : "light";
     document.documentElement.setAttribute("data-theme", state.theme);
     $("themeToggleBtn").textContent = state.theme === "dark" ? "☀️ 淺色" : "🌙 深色";
+    if (scratchpadApi) scratchpadApi.redraw();
     if (syncCloud) syncProgressToCloud();
   }
 
@@ -327,44 +355,58 @@
       solvedTotal: state.solvedTotal,
       publisher: state.publisher,
       fontSize: state.fontSize,
-      theme: state.theme
-    }).catch(err => {
-      addTrace("進度同步異常", err.message, "err");
-    });
+      theme: state.theme,
+      dailyDate: state.dailyDate,
+      dailyCount: state.dailyCount,
+      dailyBonusClaimed: state.dailyBonusClaimed,
+      equippedAccessory: state.equippedAccessory,
+      unlockedItems: state.unlockedItems
+    }).catch(err => addTrace("進度同步異常", err.message, "err"));
   }
 
-  /* ---------------- Solver Dispatcher ---------------- */
+  /* ---------------- Solver & Problem Resolution ---------------- */
   function runSolverConfig(cfg) {
     if (!cfg) return null;
     if (cfg.type === "mixed") return S.solveMixedOpsTW(cfg.expr);
     if (cfg.type === "div") return S.solveLongDivisionTW(cfg.dividend, cfg.divisor);
     if (cfg.type === "frac") return S.solveMixedFractionTW(cfg.w1, cfg.n1, cfg.d1, cfg.op, cfg.w2, cfg.n2, cfg.d2);
+    if (cfg.type === "frac-special") return S.solveFractionSpecialTW(cfg.mode, cfg.w, cfg.n, cfg.d, cfg.mult);
     if (cfg.type === "dec") return S.solveDecimalTW(cfg.a, cfg.op, cfg.b);
     if (cfg.type === "time") return S.solveTimeTW(cfg.h1, cfg.m1, cfg.op, cfg.h2, cfg.m2);
     if (cfg.type === "approx") return S.solveApproxTW(cfg.num, cfg.method, cfg.placeUnit);
     if (cfg.type === "area") return S.solveAreaPerimeterTW(cfg.width, cfg.height, cfg.unit || "公尺");
-    if (cfg.type === "angle") return S.solveAngleTW(cfg.mode, cfg.v1, cfg.v2);
+    if (cfg.type === "angle") return S.solveAngleTW(cfg.mode, cfg.v1, cfg.v2, cfg.direction || "cw");
     return null;
   }
 
-  function getUnitMeta(id = state.unitId) {
-    return UNIT_META.find(u => u.id === id) || UNIT_META[0];
+  function getUnitMeta(id) {
+    const target = id === "all"
+      ? (state.activeDynamicProblem ? state.activeDynamicProblem.unitId : (state.selectedScope[0] || "mixed"))
+      : id;
+    return UNIT_META.find(u => u.id === target) || UNIT_META[0];
   }
 
   function getProblemsForUnit(unitId = state.unitId) {
-    const all = [...state.repoQuestions, ...state.customQuestions].filter(q => q.unitId === unitId);
-    if (all.length === 0) {
-      const gen = G.generateRandomProblem(unitId);
-      state.repoQuestions.push(gen);
-      return [gen];
+    if (unitId === "all") {
+      const allowed = new Set(state.selectedScope);
+      const all = [...state.repoQuestions, ...state.customQuestions].filter(q => allowed.has(q.unitId));
+      return all.length ? all : [G.generateFromScope(state.selectedScope)];
     }
-    return all;
+    const list = [...state.repoQuestions, ...state.customQuestions].filter(q => q.unitId === unitId);
+    return list.length ? list : [G.generateRandomProblem(unitId)];
   }
 
   function getCurrentProblem() {
     if (state.activeDynamicProblem) return state.activeDynamicProblem;
     const list = getProblemsForUnit();
     return list[state.problemIdx % list.length];
+  }
+
+  function drawNextRandomProblem() {
+    if (state.unitId === "all") {
+      return G.generateFromScope(state.selectedScope);
+    }
+    return G.generateRandomProblem(state.unitId);
   }
 
   /* ---------------- Tracing & Stats ---------------- */
@@ -382,35 +424,80 @@
     addTrace("成長型獎勵", `+${delta} 思考星（${reason}）`, "ok");
   }
 
+  function recordProblemCompleted() {
+    state.solvedTotal++;
+    $("solvedCount").textContent = state.solvedTotal;
+    if (state.dailyDate !== todayStr()) {
+      state.dailyDate = todayStr();
+      state.dailyCount = 0;
+      state.dailyBonusClaimed = false;
+    }
+    state.dailyCount++;
+    renderDailyMission();
+    syncProgressToCloud();
+  }
+
   function recordWrongQuestion(problem, mistakeInput) {
     if (!state.user) {
-      addTrace("錯題提醒", "登入 Google 帳號後即可把錯題自動存入雲端錯題本", "info");
+      addTrace("錯題提醒", "登入 Google 帳號即可把錯題自動存入雲端錯題本", "info");
       return;
     }
     const existing = state.wrongBook.find(w => w.questionKey === problem.id || (w.problem && w.problem.id === problem.id));
-    Cloud.saveWrongItem(problem, mistakeInput, existing).catch(err => {
-      addTrace("錯題同步異常", err.message, "err");
-    });
+    Cloud.saveWrongItem(problem, mistakeInput, existing).catch(err => addTrace("錯題同步異常", err.message, "err"));
   }
 
-  /* ---------------- UI Rendering ---------------- */
+  /* ---------------- Unit Tabs & Scope Filter ---------------- */
   function renderUnitTabs() {
     const box = $("unitTabs");
-    box.innerHTML = UNIT_META.map(u => `
-      <button data-unit="${u.id}" class="unit-tab ${u.id === state.unitId ? "active" : ""}">
-        ${u.label}
-      </button>
+    const allBtn = `<button data-unit="all" class="unit-tab ${state.unitId === "all" ? "active" : ""}">🌈 綜合挑戰</button>`;
+    const unitBtns = UNIT_META.map(u => `
+      <button data-unit="${u.id}" class="unit-tab ${u.id === state.unitId ? "active" : ""}">${u.label}</button>
     `).join("");
+    box.innerHTML = allBtn + unitBtns;
 
     box.querySelectorAll(".unit-tab").forEach(btn => {
       btn.addEventListener("click", () => {
         state.unitId = btn.dataset.unit;
         state.problemIdx = 0;
-        state.activeDynamicProblem = null;
-        state.solverType = state.unitId;
+        if (state.unitId === "all") {
+          state.activeDynamicProblem = drawNextRandomProblem();
+        } else {
+          state.activeDynamicProblem = null;
+          state.solverType = state.unitId;
+          renderSolverUI();
+        }
         renderUnitTabs();
-        renderSolverUI();
+        renderScopeFilterBar();
         startSession();
+      });
+    });
+  }
+
+  function renderScopeFilterBar() {
+    const bar = $("scopeFilterBar");
+    const show = state.unitId === "all" && state.mode === "guide";
+    bar.classList.toggle("hidden", !show);
+    if (!show) return;
+
+    $("scopeCheckboxes").innerHTML = UNIT_META.map(u => {
+      const checked = state.selectedScope.includes(u.id);
+      return `
+        <label class="scope-chip">
+          <input type="checkbox" value="${u.id}" ${checked ? "checked" : ""} />
+          <span>${u.label}</span>
+        </label>
+      `;
+    }).join("");
+
+    $("scopeCheckboxes").querySelectorAll("input").forEach(cb => {
+      cb.addEventListener("change", () => {
+        const checkedVals = Array.from($("scopeCheckboxes").querySelectorAll("input:checked")).map(i => i.value);
+        if (!checkedVals.length) {
+          cb.checked = true;
+          return;
+        }
+        state.selectedScope = checkedVals;
+        addTrace("更新練習範圍", `已選 ${checkedVals.length} 個單元進行綜合輪抽`, "info");
       });
     });
   }
@@ -432,7 +519,8 @@
   }
 
   function renderGuardrailsAndJson() {
-    const u = getUnitMeta();
+    const p = state.mode === "guide" ? getCurrentProblem() : null;
+    const u = getUnitMeta(p ? p.unitId : state.unitId);
     $("activeGuardrails").innerHTML = u.guardrails.map(g => `
       <div class="list-item" style="flex-direction:column;gap:3px">
         <div style="font-size:0.86rem;font-weight:800"><span style="color:var(--success)">✓</span> ${S.escapeHtml(g.title)}</div>
@@ -441,9 +529,9 @@
     `).join("");
 
     const solved = state.mode === "guide"
-      ? runSolverConfig(getCurrentProblem().solver)
+      ? runSolverConfig(p.solver)
       : runSolverConfig(u.bugChallenge.solver);
-    $("solverJsonPreview").textContent = solved ? JSON.stringify(solved, null, 2) : "// 本自訂題採問答模式（未綁定公式引擎）";
+    $("solverJsonPreview").textContent = solved ? JSON.stringify(solved, null, 2) : "// 本自訂題採問答模式";
   }
 
   function renderTraceLog() {
@@ -465,15 +553,14 @@
   }
 
   function renderBankStatsAndCustomList() {
-    const total = state.repoQuestions.length + state.customQuestions.length;
-    $("bankTotalCount").textContent = total;
+    $("bankTotalCount").textContent = state.repoQuestions.length + state.customQuestions.length;
     $("bankCustomCount").textContent = state.customQuestions.length;
 
     const listBox = $("customQuestionsList");
     if (!state.user) {
       listBox.innerHTML = `
         <div class="callout callout-info" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
-          <span>登入你的 Google 帳號，即可在不同電腦讀取與同步自己建立的題庫！</span>
+          <span>登入你的 Google 帳號，即可在平板與電腦同步自訂題庫！</span>
           <button id="inlineSignInBankBtn" class="btn btn-sm btn-primary">🔐 立即登入</button>
         </div>
       `;
@@ -483,7 +570,7 @@
     }
 
     if (!state.customQuestions.length) {
-      listBox.innerHTML = `<div class="callout callout-info">目前帳號中尚未新增自訂題目。在上方表單輸入算式或題目，按下「存入我的帳號」即可跨電腦使用！</div>`;
+      listBox.innerHTML = `<div class="callout callout-info">目前帳號尚未新增自訂題目。上方選擇任意 8 大單元輸入數字即可自動產生多步驟引導題！</div>`;
       return;
     }
     listBox.innerHTML = state.customQuestions.map((q, idx) => {
@@ -512,6 +599,7 @@
         state.mode = "guide";
         state.activeDynamicProblem = q;
         renderUnitTabs();
+        renderScopeFilterBar();
         startSession();
       });
     });
@@ -522,7 +610,7 @@
         if (q && q.firestoreId) {
           try {
             await Cloud.deleteCustomQuestion(q.firestoreId);
-            addTrace("刪除自訂題", `已從帳號移除「${q.title}」`, "info");
+            addTrace("刪除自訂題", `已移除「${q.title}」`, "info");
           } catch (err) {
             $("syncFeedback").innerHTML = `<div class="callout callout-err">刪除失敗：${S.escapeHtml(err.message)}</div>`;
           }
@@ -537,7 +625,7 @@
     if (!state.user) {
       box.innerHTML = `
         <div class="callout callout-info" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
-          <span>登入 Google 帳號後，答錯的題目會自動同步保存到你的專屬錯題本，換一台電腦也能繼續複習！</span>
+          <span>登入 Google 帳號後，答錯的題目會自動同步保存到專屬錯題本，平板與電腦皆可複習！</span>
           <button id="inlineSignInWrongBtn" class="btn btn-sm btn-primary">🔐 使用 Google 登入</button>
         </div>
       `;
@@ -547,7 +635,7 @@
     }
 
     if (!state.wrongBook.length) {
-      box.innerHTML = `<div class="callout callout-ok">目前沒有錯題，表現超棒 🌟！練習時若遇到卡關的題目會自動收到這裡。</div>`;
+      box.innerHTML = `<div class="callout callout-ok">目前沒有錯題，表現超棒 🌟！練習時卡關的題目會自動收到這裡。</div>`;
       return;
     }
     box.innerHTML = state.wrongBook.map((item, idx) => {
@@ -577,6 +665,7 @@
         state.mode = "guide";
         state.activeDynamicProblem = item.problem;
         renderUnitTabs();
+        renderScopeFilterBar();
         startSession();
       });
     });
@@ -585,11 +674,7 @@
       btn.addEventListener("click", async () => {
         const item = state.wrongBook[Number(btn.dataset.clearWrong)];
         if (item && item.firestoreId) {
-          try {
-            await Cloud.deleteWrongItem(item.firestoreId);
-          } catch (err) {
-            addTrace("錯題移除失敗", err.message, "err");
-          }
+          try { await Cloud.deleteWrongItem(item.firestoreId); } catch (_) {}
         }
       });
     });
@@ -607,7 +692,7 @@
     row.className = `msg-row ${role}`;
     if (role === "bot") {
       row.innerHTML = `
-        <div class="bot-avatar">米</div>
+        <div class="bot-avatar" title="阿米">${R.renderAmiMascotSvg(state.equippedAccessory, 32)}</div>
         <div class="msg-body">
           <div class="bubble-bot">${formatted}</div>
           ${extraHtml}
@@ -637,22 +722,26 @@
   }
 
   function updateBannerAndProgress() {
-    const u = getUnitMeta();
-    $("unitCodeBadge").textContent = u.code;
-    $("unitMetaLabel").textContent = PUBLISHER_UNITS[state.publisher][u.id];
-
     if (state.mode === "guide") {
-      const list = getProblemsForUnit();
       const p = getCurrentProblem();
+      const u = getUnitMeta(p.unitId);
+      const list = getProblemsForUnit();
+      $("unitCodeBadge").textContent = u.code;
+      $("unitMetaLabel").textContent = state.unitId === "all"
+        ? `🌈 綜合挑戰｜${u.label}（${PUBLISHER_UNITS[state.publisher][u.id]}）`
+        : PUBLISHER_UNITS[state.publisher][u.id];
       $("prevProblemBtn").classList.remove("hidden");
       $("nextProblemBtn").classList.remove("hidden");
       $("problemIndexText").classList.remove("hidden");
       $("randomProblemBtn").classList.remove("hidden");
       $("problemIndexText").textContent = state.activeDynamicProblem
-        ? (state.activeDynamicProblem.isGenerated ? "🎲 隨機題" : "⭐ 自訂題")
+        ? (state.activeDynamicProblem.isGenerated ? "🎲 防重隨機題" : "⭐ 自訂題")
         : `${(state.problemIdx % list.length) + 1} / ${list.length}`;
       $("stepProgressLabel").textContent = state.finished ? "已完成 ✓" : `步驟 ${Math.min(state.stepIdx + 1, p.steps.length)} / ${p.steps.length}`;
     } else {
+      const u = getUnitMeta(state.unitId);
+      $("unitCodeBadge").textContent = u.code;
+      $("unitMetaLabel").textContent = `🐞 小老師抓錯｜${u.label}`;
       $("prevProblemBtn").classList.add("hidden");
       $("nextProblemBtn").classList.add("hidden");
       $("problemIndexText").classList.add("hidden");
@@ -662,20 +751,42 @@
     $("hintLevelTag").textContent = `L${Math.min(state.hintLevel + 1, 3)}`;
   }
 
+  function speakCurrentPrompt() {
+    const speakBtn = $("speakBtn");
+    let textToRead = "";
+    if (state.mode === "guide") {
+      const p = getCurrentProblem();
+      const st = p.steps[Math.min(state.stepIdx, p.steps.length - 1)];
+      textToRead = state.stepIdx === 0 ? `${p.story}。${st.botPrompt}` : st.botPrompt;
+    } else {
+      textToRead = getUnitMeta(state.unitId).bugChallenge.botOpening;
+    }
+    Tools.speakText(textToRead, (isSpeaking, errMsg) => {
+      if (errMsg) {
+        addTrace("語音朗讀", errMsg, "warn");
+        return;
+      }
+      speakBtn.textContent = isSpeaking ? "⏹️ 停止唸題" : "🔊 唸題目";
+    });
+  }
+
   function startSession() {
+    Tools.stopSpeaking();
+    $("speakBtn").textContent = "🔊 唸題目";
     $("chatLog").innerHTML = "";
     state.stepIdx = 0;
     state.hintLevel = 0;
     state.finished = false;
     state.hadMistakeInCurrent = false;
     renderModeButtons();
+    renderScopeFilterBar();
     updateBannerAndProgress();
     renderGuardrailsAndJson();
 
-    const u = getUnitMeta();
     if (state.mode === "guide") {
       const p = getCurrentProblem();
-      const tag = p.isGenerated ? "🎲 動態隨機出題" : p.isCustom ? "📝 我的雲端自訂題" : "📘 題庫精選";
+      const u = getUnitMeta(p.unitId);
+      const tag = p.isGenerated ? `🎲 ${u.label}・防重隨機題` : p.isCustom ? `📝 ${u.label}・我的自訂題` : `📘 ${u.label}・精選題`;
       addTrace("載入練習題", `${u.code}｜${p.title}`);
       const storyCard = `
         <div class="story-card">
@@ -688,6 +799,7 @@
       appendMessage("bot", p.steps[0].botPrompt, storyCard);
       renderQuickChoices(p.steps[0].choices);
     } else {
+      const u = getUnitMeta(state.unitId);
       const bug = u.bugChallenge;
       addTrace("啟動抓蟲模式", `${u.code}｜${bug.title}`);
       const banner = `<div class="callout callout-warn">🐞 <b>角色反轉（費曼學習法）：</b>請抓出阿米的計算迷思並教導正確觀念！</div>`;
@@ -718,37 +830,34 @@
     $("studentInput").value = "";
     appendMessage("user", text);
 
-    const u = getUnitMeta();
     const norm = normalizeAns(text);
 
     if (/直接給我答案|告訴我答案|快給我答案|答案是多少|不想算/.test(norm)) {
       addTrace("防作弊護欄", "溫和拒絕直接吐答案，拉回引導步驟", "warn");
-      appendMessage("bot", "嘿嘿，直接給答案的話，大腦偵探就沒辦法升級囉 🕵️‍♂️！\n我們只要一起算一小步就好——覺得難可以點「💡 給點提示」，阿米會一步步陪你破案！");
+      appendMessage("bot", "嘿嘿，直接給答案的話，大腦偵探就沒辦法升級囉 🕵️‍♂️！\n可以點「✏️ 草稿紙」列算式，或點「💡 給提示」，阿米會陪你一步步破案！");
       return;
     }
 
     if (state.finished) {
-      appendMessage("bot", "這題已經完成囉 🎉 點上方「🎲 隨機出新題」或「下一題」繼續挑戰吧！");
+      appendMessage("bot", "這題已經完成囉 🎉 點上方「🎲 隨機出新題」繼續挑戰不同題型吧！");
       return;
     }
 
     if (state.mode === "bug") {
+      const u = getUnitMeta(state.unitId);
       const bug = u.bugChallenge;
       if (bug.checkFix(text)) {
         state.finished = true;
-        state.solvedTotal++;
-        $("solvedCount").textContent = state.solvedTotal;
         awardStar(2, "當小老師抓出常見迷思");
+        recordProblemCompleted();
         const solved = runSolverConfig(bug.solver);
         appendMessage("bot", bug.successReply, R.renderTextbookCard(solved));
-        renderQuickChoices(["🎲 回到引導模式練一題新題", "換下一個單元 ➡️"], [
-          () => { state.mode = "guide"; state.activeDynamicProblem = G.generateRandomProblem(state.unitId); startSession(); },
+        renderQuickChoices(["🎲 回到引導練一題新題", "換下一個單元抓錯 🐞"], [
+          () => { state.mode = "guide"; state.activeDynamicProblem = drawNextRandomProblem(); startSession(); },
           () => {
-            const idx = UNIT_META.findIndex(x => x.id === state.unitId);
+            const idx = UNIT_META.findIndex(x => x.id === u.id);
             state.unitId = UNIT_META[(idx + 1) % UNIT_META.length].id;
-            state.mode = "guide";
-            state.activeDynamicProblem = null;
-            state.problemIdx = 0;
+            state.mode = "bug";
             renderUnitTabs();
             startSession();
           }
@@ -762,6 +871,7 @@
     }
 
     const p = getCurrentProblem();
+    const u = getUnitMeta(p.unitId);
     const step = p.steps[state.stepIdx];
     const isCorrect = (step.expected || []).some(e => normalizeAns(e) === norm);
 
@@ -772,19 +882,17 @@
 
       if (state.stepIdx >= p.steps.length) {
         state.finished = true;
-        state.solvedTotal++;
-        $("solvedCount").textContent = state.solvedTotal;
-        syncProgressToCloud();
+        recordProblemCompleted();
 
         const solved = runSolverConfig(p.solver);
         const cardHtml = solved ? R.renderTextbookCard(solved) : "";
         appendMessage("bot", step.successReply, cardHtml);
         addTrace("破關完成", `${u.code}｜${p.title}`, "ok");
 
-        renderQuickChoices(["🎲 隨機再出一題類似題", "下一題 ➡️", "🐞 換我當小老師抓錯"], [
-          () => { state.activeDynamicProblem = G.generateRandomProblem(state.unitId); startSession(); },
-          () => { state.activeDynamicProblem = null; state.problemIdx++; startSession(); },
-          () => { state.mode = "bug"; startSession(); }
+        renderQuickChoices(["🎲 隨機再出一題新題", "🐞 換我當小老師抓錯", "🎩 去衣櫃看看阿米造型"], [
+          () => { state.activeDynamicProblem = drawNextRandomProblem(); startSession(); },
+          () => { state.mode = "bug"; startSession(); },
+          () => { renderWardrobeModal(); $("wardrobeModal").classList.remove("hidden"); }
         ]);
       } else {
         const nextStep = p.steps[state.stepIdx];
@@ -820,7 +928,29 @@
     updateBannerAndProgress();
   }
 
-  /* ---------------- Question Bank Sync & Creation ---------------- */
+  /* ---------------- All-8-Unit Auto Add Question Form ---------------- */
+  function renderAddAutoFields() {
+    const unit = $("addAutoUnit").value;
+    const box = $("addAutoDynamicFields");
+    if (unit === "mixed") {
+      box.innerHTML = `<input id="afMixedExpr" class="field-input math-mono" placeholder="四則算式，例如：200 - 45 × 3 或 (36 + 24) ÷ 5" />`;
+    } else if (unit === "div") {
+      box.innerHTML = `<div class="inline-fields math-mono"><span>被除數</span><input id="afDivA" type="number" class="field-input num-md" value="750"/><span>÷ 除數</span><input id="afDivB" type="number" class="field-input num-sm" value="30"/></div>`;
+    } else if (unit === "frac") {
+      box.innerHTML = `<div class="inline-fields math-mono"><input id="afFw1" type="number" class="field-input num-sm" value="3"/>又<input id="afFn1" type="number" class="field-input num-sm" value="1"/>/<input id="afFd1" type="number" class="field-input num-sm" value="5"/><select id="afFop" class="field-select num-sm"><option value="-">-</option><option value="+">+</option></select><input id="afFw2" type="number" class="field-input num-sm" value="1"/>又<input id="afFn2" type="number" class="field-input num-sm" value="3"/>/<input id="afFd2" type="number" class="field-input num-sm" value="5"/></div>`;
+    } else if (unit === "dec") {
+      box.innerHTML = `<div class="inline-fields math-mono"><input id="afDecA" class="field-input num-md" value="6"/><select id="afDecOp" class="field-select num-sm"><option value="-">-</option><option value="+">+</option><option value="×">×</option></select><input id="afDecB" class="field-input num-md" value="2.45"/></div>`;
+    } else if (unit === "time") {
+      box.innerHTML = `<div class="inline-fields math-mono"><input id="afTh1" type="number" class="field-input num-sm" value="4"/>時<input id="afTm1" type="number" class="field-input num-sm" value="10"/>分<select id="afTop" class="field-select num-sm"><option value="-">-</option><option value="+">+</option></select><input id="afTh2" type="number" class="field-input num-sm" value="1"/>時<input id="afTm2" type="number" class="field-input num-sm" value="35"/>分</div>`;
+    } else if (unit === "approx") {
+      box.innerHTML = `<div class="inline-fields"><input id="afApNum" type="number" class="field-input math-mono" style="width:115px" value="2340"/><select id="afApMethod" class="field-select" style="width:auto"><option value="ceil">無條件進入</option><option value="floor">無條件捨去</option><option value="round">四捨五入</option></select><select id="afApPlace" class="field-select" style="width:auto"><option value="10">十位</option><option value="100" selected>百位</option><option value="1000">千位</option><option value="10000">萬位</option></select></div>`;
+    } else if (unit === "area") {
+      box.innerHTML = `<div class="inline-fields">長<input id="afArW" type="number" class="field-input num-sm math-mono" value="9"/>寬<input id="afArH" type="number" class="field-input num-sm math-mono" value="6"/><select id="afArU" class="field-select" style="width:auto"><option value="公尺">公尺</option><option value="公分">公分</option></select><select id="afArAsk" class="field-select" style="width:auto"><option value="peri">求周長</option><option value="area">求面積</option></select></div>`;
+    } else if (unit === "angle") {
+      box.innerHTML = `<div class="inline-fields"><select id="afAnMode" class="field-select" style="width:auto"><option value="clock">鐘面旋轉角</option><option value="compose">角度拆分</option></select><select id="afAnDir" class="field-select" style="width:auto"><option value="cw">順時針</option><option value="ccw">逆時針</option></select><input id="afAn1" type="number" class="field-input num-sm math-mono" value="12" title="起點或基準角"/><input id="afAn2" type="number" class="field-input num-sm math-mono" value="5" title="大格數或已知角"/></div>`;
+    }
+  }
+
   async function loadQuestionsFromUrl(url, silent = false) {
     try {
       const res = await fetch(url, { cache: "no-store" });
@@ -830,31 +960,40 @@
       state.repoQuestions = data.questions;
       renderBankStatsAndCustomList();
       if (!silent) {
-        $("syncFeedback").innerHTML = `<div class="callout callout-ok">✅ 已成功載入 ${data.questions.length} 道預設題庫！</div>`;
+        $("syncFeedback").innerHTML = `<div class="callout callout-ok">✅ 已成功載入 ${data.questions.length} 道題庫！</div>`;
         addTrace("題庫更新", `成功載入 ${data.questions.length} 題`, "ok");
       }
       return true;
     } catch (err) {
-      if (!silent) {
-        $("syncFeedback").innerHTML = `<div class="callout callout-err">⚠️ 載入失敗（${S.escapeHtml(err.message)}）。</div>`;
-      }
-      if (!state.repoQuestions.length) state.repoQuestions = FALLBACK_QUESTIONS.slice();
+      if (!silent) $("syncFeedback").innerHTML = `<div class="callout callout-err">⚠️ 載入失敗（${S.escapeHtml(err.message)}）。</div>`;
       return false;
     }
   }
 
   function setupBankManager() {
+    renderAddAutoFields();
+    $("addAutoUnit").addEventListener("change", renderAddAutoFields);
+
     $("addModeSelect").addEventListener("change", e => {
-      const isAuto = e.target.value === "auto-mixed";
-      $("addFormAutoMixed").classList.toggle("hidden", !isAuto);
+      const isAuto = e.target.value === "auto";
+      $("addFormAuto").classList.toggle("hidden", !isAuto);
       $("addFormManual").classList.toggle("hidden", isAuto);
     });
 
     $("addAutoBtn").addEventListener("click", async () => {
-      const title = $("addAutoTitle").value.trim();
-      const story = $("addAutoStory").value.trim();
-      const expr = $("addAutoExpr").value.trim();
-      const built = G.buildAutoMixedQuestion({ title, story, expr });
+      const unitId = $("addAutoUnit").value;
+      const base = { title: $("addAutoTitle").value.trim(), story: $("addAutoStory").value.trim() };
+      let payload = { ...base };
+      if (unitId === "mixed") payload.expr = $("afMixedExpr").value.trim();
+      else if (unitId === "div") { payload.dividend = $("afDivA").value; payload.divisor = $("afDivB").value; }
+      else if (unitId === "frac") { payload.w1 = $("afFw1").value; payload.n1 = $("afFn1").value; payload.d1 = $("afFd1").value; payload.op = $("afFop").value; payload.w2 = $("afFw2").value; payload.n2 = $("afFn2").value; payload.d2 = $("afFd2").value; }
+      else if (unitId === "dec") { payload.a = $("afDecA").value; payload.op = $("afDecOp").value; payload.b = $("afDecB").value; }
+      else if (unitId === "time") { payload.h1 = $("afTh1").value; payload.m1 = $("afTm1").value; payload.op = $("afTop").value; payload.h2 = $("afTh2").value; payload.m2 = $("afTm2").value; }
+      else if (unitId === "approx") { payload.num = $("afApNum").value; payload.method = $("afApMethod").value; payload.placeUnit = $("afApPlace").value; }
+      else if (unitId === "area") { payload.width = $("afArW").value; payload.height = $("afArH").value; payload.unit = $("afArU").value; payload.ask = $("afArAsk").value; }
+      else if (unitId === "angle") { payload.mode = $("afAnMode").value; payload.direction = $("afAnDir").value; payload.v1 = $("afAn1").value; payload.v2 = $("afAn2").value; }
+
+      const built = G.buildAutoUnitQuestion(unitId, payload);
       if (!built.ok) {
         $("addFormFeedback").innerHTML = `<div class="callout callout-err">🛡️ ${S.escapeHtml(built.error)}</div>`;
         return;
@@ -864,24 +1003,21 @@
         const saved = await Cloud.addCustomQuestion(built.question);
         if (!saved || !saved.ok) {
           if (saved && saved.needsStandalone) {
-            showAuthAlert(
-              `請先登入 Google 帳號才能保存自訂題目：` +
-              `<a href="${S.escapeHtml(saved.standaloneUrl)}" target="_blank" rel="noopener noreferrer" style="font-weight:800;color:var(--primary);text-decoration:underline;margin-left:6px">Open in Browser to Sign In</a>`
-            );
+            showAuthAlert(`請先登入 Google 帳號才能保存自訂題目：<a href="${S.escapeHtml(saved.standaloneUrl)}" target="_blank" rel="noopener noreferrer" style="font-weight:800;color:var(--primary);text-decoration:underline;margin-left:6px">Open in Browser to Sign In</a>`);
           } else {
-            $("addFormFeedback").innerHTML = `<div class="callout callout-warn">請先完成 Google 帳號登入，即可將題目保存到你的帳號並跨電腦使用！</div>`;
+            $("addFormFeedback").innerHTML = `<div class="callout callout-warn">請先完成 Google 帳號登入，即可跨電腦同步保存！</div>`;
           }
           return;
         }
         built.question.firestoreId = saved.id;
         $("addAutoTitle").value = "";
         $("addAutoStory").value = "";
-        $("addAutoExpr").value = "";
-        $("addFormFeedback").innerHTML = `<div class="callout callout-ok">✅ 已自動拆解成 ${built.question.steps.length} 步驟並存入你的帳號！</div>`;
-        state.unitId = "mixed";
+        $("addFormFeedback").innerHTML = `<div class="callout callout-ok">✅ 已自動產生「${getUnitMeta(unitId).label}」引導題並存入帳號！</div>`;
+        state.unitId = unitId;
         state.mode = "guide";
         state.activeDynamicProblem = built.question;
         renderUnitTabs();
+        renderScopeFilterBar();
         startSession();
       } catch (err) {
         $("addFormFeedback").innerHTML = `<div class="callout callout-err">儲存失敗：${S.escapeHtml(err.message)}</div>`;
@@ -890,7 +1026,6 @@
 
     $("addManBtn").addEventListener("click", async () => {
       const unitId = $("addManUnit").value;
-      const title = $("addManTitle").value.trim();
       const story = $("addManStory").value.trim();
       const answer = $("addManAns").value.trim();
       if (!story || !answer) {
@@ -898,32 +1033,24 @@
         return;
       }
       const q = G.buildCustomManualQuestion({
-        unitId,
-        title,
-        story,
-        answer,
-        hint1: $("addManHint").value.trim(),
-        wrongChoice1: $("addManW1").value.trim(),
-        wrongChoice2: $("addManW2").value.trim()
+        unitId, title: $("addManTitle").value.trim(), story, answer,
+        hint1: $("addManHint").value.trim(), wrongChoice1: $("addManW1").value.trim(), wrongChoice2: $("addManW2").value.trim()
       });
       try {
         const saved = await Cloud.addCustomQuestion(q);
         if (!saved || !saved.ok) {
-          $("addFormFeedback").innerHTML = `<div class="callout callout-warn">請先登入 Google 帳號，即可將題目存入你的帳號並跨電腦同步！</div>`;
+          $("addFormFeedback").innerHTML = `<div class="callout callout-warn">請先登入 Google 帳號以儲存自訂題目！</div>`;
           return;
         }
         q.firestoreId = saved.id;
-        $("addManTitle").value = "";
-        $("addManStory").value = "";
-        $("addManAns").value = "";
-        $("addManW1").value = "";
-        $("addManW2").value = "";
-        $("addManHint").value = "";
-        $("addFormFeedback").innerHTML = `<div class="callout callout-ok">✅ 已存入「${getUnitMeta(unitId).label}」並同步到你的帳號！</div>`;
+        $("addManTitle").value = ""; $("addManStory").value = ""; $("addManAns").value = "";
+        $("addManW1").value = ""; $("addManW2").value = ""; $("addManHint").value = "";
+        $("addFormFeedback").innerHTML = `<div class="callout callout-ok">✅ 已存入「${getUnitMeta(unitId).label}」帳號題庫！</div>`;
         state.unitId = unitId;
         state.mode = "guide";
         state.activeDynamicProblem = q;
         renderUnitTabs();
+        renderScopeFilterBar();
         startSession();
       } catch (err) {
         $("addFormFeedback").innerHTML = `<div class="callout callout-err">儲存失敗：${S.escapeHtml(err.message)}</div>`;
@@ -931,11 +1058,7 @@
     });
 
     $("exportJsonBtn").addEventListener("click", () => {
-      const payload = {
-        version: "1.1.0",
-        updatedAt: new Date().toISOString().slice(0, 10),
-        questions: [...state.repoQuestions, ...state.customQuestions]
-      };
+      const payload = { version: "1.2.0", updatedAt: todayStr(), questions: [...state.repoQuestions, ...state.customQuestions] };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
@@ -955,10 +1078,7 @@
           const arr = Array.isArray(parsed) ? parsed : parsed.questions;
           if (!Array.isArray(arr)) throw new Error("找不到 questions 陣列");
           const authRes = await Cloud.ensureSignedIn();
-          if (!authRes || !authRes.ok) {
-            $("syncFeedback").innerHTML = `<div class="callout callout-warn">請先登入 Google 帳號以匯入題庫到你的帳號中。</div>`;
-            return;
-          }
+          if (!authRes || !authRes.ok) return;
           let added = 0;
           for (const q of arr) {
             if (q && q.unitId && q.story && Array.isArray(q.steps)) {
@@ -966,8 +1086,7 @@
               added++;
             }
           }
-          $("syncFeedback").innerHTML = `<div class="callout callout-ok">⬆️ 成功匯入並雲端保存 ${added} 道新題型！</div>`;
-          addTrace("JSON 匯入", `同步新增 ${added} 道題目`, "ok");
+          $("syncFeedback").innerHTML = `<div class="callout callout-ok">⬆️ 成功匯入並保存 ${added} 道新題型！</div>`;
         } catch (err) {
           $("syncFeedback").innerHTML = `<div class="callout callout-err">匯入失敗：${S.escapeHtml(err.message)}</div>`;
         }
@@ -986,8 +1105,7 @@
     $("loadRemoteJsonBtn").addEventListener("click", async () => {
       const url = $("remoteJsonUrl").value.trim();
       if (!url) return;
-      const ok = await loadQuestionsFromUrl(url, false);
-      if (ok) {
+      if (await loadQuestionsFromUrl(url, false)) {
         state.activeDynamicProblem = null;
         state.problemIdx = 0;
         startSession();
@@ -997,9 +1115,7 @@
     $("clearCustomBtn").addEventListener("click", async () => {
       try {
         const res = await Cloud.clearAllCustomQuestions();
-        if (res && res.ok) {
-          $("syncFeedback").innerHTML = `<div class="callout callout-info">已清除帳號中 ${res.deleted} 道自訂題（內建題庫不受影響）。</div>`;
-        }
+        if (res && res.ok) $("syncFeedback").innerHTML = `<div class="callout callout-info">已清除帳號中 ${res.deleted} 道自訂題。</div>`;
       } catch (err) {
         $("syncFeedback").innerHTML = `<div class="callout callout-err">清除失敗：${S.escapeHtml(err.message)}</div>`;
       }
@@ -1021,7 +1137,7 @@
     ],
     frac: [
       { label: "3又1/5 - 1又3/5", w1: 3, n1: 1, d1: 5, op: "-", w2: 1, n2: 3, d2: 5 },
-      { label: "1又2/6 + 2/6（不約分）", w1: 1, n1: 2, d1: 6, op: "+", w2: 0, n2: 2, d2: 6 },
+      { label: "1/2 + 1/4（等值分數）", w1: 0, n1: 1, d1: 2, op: "+", w2: 0, n2: 1, d2: 4 },
       { label: "⚠️ 異分母 1/3+1/4", w1: 0, n1: 1, d1: 3, op: "+", w2: 0, n2: 1, d2: 4, warn: true }
     ],
     dec: [
@@ -1043,8 +1159,9 @@
       { label: "正方形邊長 7 公分", w: 7, h: 7, unit: "公分" }
     ],
     angle: [
-      { label: "鐘面 12 轉 4 大格", mode: "clock", v1: 12, v2: 4 },
-      { label: "平角 180° 扣 55°", mode: "compose", v1: 180, v2: 55 }
+      { label: "鐘面 12 順時針轉 4 格", mode: "clock", dir: "cw", v1: 12, v2: 4 },
+      { label: "鐘面 12 逆時針轉 3 格", mode: "clock", dir: "ccw", v1: 12, v2: 3 },
+      { label: "平角 180° 扣 55°", mode: "compose", dir: "cw", v1: 180, v2: 55 }
     ]
   };
 
@@ -1070,7 +1187,7 @@
     } else if (t === "area") {
       box.innerHTML = `<div class="inline-fields">長<input id="sArW" type="number" class="field-input num-sm math-mono" value="8"/>寬<input id="sArH" type="number" class="field-input num-sm math-mono" value="5"/><select id="sArU" class="field-select" style="width:auto"><option value="公尺">公尺</option><option value="公分">公分</option></select><button id="runSolverBtn" class="btn btn-primary" style="margin-left:auto">畫圖</button></div>`;
     } else if (t === "angle") {
-      box.innerHTML = `<div class="inline-fields"><select id="sAnMode" class="field-select" style="width:auto"><option value="clock">鐘面旋轉角</option><option value="compose">角度拆分</option></select><input id="sAn1" type="number" class="field-input num-sm math-mono" value="12" title="起點或基準角"/><input id="sAn2" type="number" class="field-input num-sm math-mono" value="4" title="大格數或已知角"/><button id="runSolverBtn" class="btn btn-primary" style="margin-left:auto">畫角</button></div>`;
+      box.innerHTML = `<div class="inline-fields"><select id="sAnMode" class="field-select" style="width:auto"><option value="clock">鐘面旋轉角</option><option value="compose">角度拆分</option></select><select id="sAnDir" class="field-select" style="width:auto"><option value="cw">順時針</option><option value="ccw">逆時針</option></select><input id="sAn1" type="number" class="field-input num-sm math-mono" value="12"/><input id="sAn2" type="number" class="field-input num-sm math-mono" value="4"/><button id="runSolverBtn" class="btn btn-primary" style="margin-left:auto">畫角</button></div>`;
     }
 
     const exList = SOLVER_EXAMPLES[t] || [];
@@ -1088,7 +1205,7 @@
         else if (t === "time") { $("sTh1").value = ex.h1; $("sTm1").value = ex.m1; $("sTop").value = ex.op; $("sTh2").value = ex.h2; $("sTm2").value = ex.m2; }
         else if (t === "approx") { $("sApNum").value = ex.num; $("sApMethod").value = ex.method; $("sApPlace").value = ex.place; }
         else if (t === "area") { $("sArW").value = ex.w; $("sArH").value = ex.h; $("sArU").value = ex.unit; }
-        else if (t === "angle") { $("sAnMode").value = ex.mode; $("sAn1").value = ex.v1; $("sAn2").value = ex.v2; }
+        else if (t === "angle") { $("sAnMode").value = ex.mode; $("sAnDir").value = ex.dir || "cw"; $("sAn1").value = ex.v1; $("sAn2").value = ex.v2; }
         runCustomSolver();
       });
     });
@@ -1107,7 +1224,7 @@
     else if (t === "time") res = S.solveTimeTW($("sTh1").value, $("sTm1").value, $("sTop").value, $("sTh2").value, $("sTm2").value);
     else if (t === "approx") res = S.solveApproxTW($("sApNum").value, $("sApMethod").value, $("sApPlace").value);
     else if (t === "area") res = S.solveAreaPerimeterTW($("sArW").value, $("sArH").value, $("sArU").value);
-    else if (t === "angle") res = S.solveAngleTW($("sAnMode").value, $("sAn1").value, $("sAn2").value);
+    else if (t === "angle") res = S.solveAngleTW($("sAnMode").value, $("sAn1").value, $("sAn2").value, $("sAnDir").value);
 
     const out = $("solverResultBox");
     if (!res.ok) {
@@ -1132,11 +1249,42 @@
       addTrace("帳號登出", "已登出目前帳號", "info");
     });
 
+    const openWardrobe = () => {
+      renderWardrobeModal();
+      $("wardrobeModal").classList.remove("hidden");
+    };
+    $("wardrobeBtn").addEventListener("click", openWardrobe);
+    $("openWardrobeMascotBtn").addEventListener("click", openWardrobe);
+    $("closeWardrobeBtn").addEventListener("click", () => $("wardrobeModal").classList.add("hidden"));
+    $("wardrobeModal").addEventListener("click", e => {
+      if (e.target === $("wardrobeModal")) $("wardrobeModal").classList.add("hidden");
+    });
+
+    $("claimChestBtn").addEventListener("click", () => {
+      if (state.dailyCount < DAILY_GOAL || state.dailyBonusClaimed) return;
+      state.dailyBonusClaimed = true;
+      awardStar(5, "完成今日 5 題探險任務・開啟寶箱");
+      renderDailyMission();
+      appendMessage("bot", "🎁 恭喜開啟今日任務寶箱！獲得 **+5 顆思考星** 🎉！快點右上角「🎩 阿米換裝」看看能不能解鎖新造型吧！");
+    });
+
+    $("speakBtn").addEventListener("click", speakCurrentPrompt);
+
+    const toggleScratch = () => {
+      const box = $("scratchpadBox");
+      const nowVisible = box.classList.toggle("hidden") === false;
+      $("toggleScratchBtn").classList.toggle("btn-primary", nowVisible);
+      if (nowVisible && scratchpadApi) {
+        setTimeout(() => scratchpadApi.resize(), 20);
+      }
+    };
+    $("toggleScratchBtn").addEventListener("click", toggleScratch);
+    $("closeScratchBtn").addEventListener("click", toggleScratch);
+
     $("publisherSelect").addEventListener("change", e => {
       state.publisher = e.target.value;
       updateBannerAndProgress();
       syncProgressToCloud();
-      addTrace("切換版本", e.target.options[e.target.selectedIndex].text);
     });
 
     $("fontSizeBtn").addEventListener("click", () => {
@@ -1179,8 +1327,8 @@
 
     $("randomProblemBtn").addEventListener("click", () => {
       state.mode = "guide";
-      state.activeDynamicProblem = G.generateRandomProblem(state.unitId);
-      addTrace("隨機出題", `動態產生「${state.activeDynamicProblem.title}」`, "ok");
+      state.activeDynamicProblem = drawNextRandomProblem();
+      addTrace("防重隨機出題", `抽出「${state.activeDynamicProblem.title}」`, "ok");
       startSession();
     });
 
@@ -1192,9 +1340,13 @@
     });
 
     $("nextProblemBtn").addEventListener("click", () => {
-      state.activeDynamicProblem = null;
-      const len = getProblemsForUnit().length;
-      state.problemIdx = (state.problemIdx + 1) % len;
+      if (state.unitId === "all") {
+        state.activeDynamicProblem = drawNextRandomProblem();
+      } else {
+        state.activeDynamicProblem = null;
+        const len = getProblemsForUnit().length;
+        state.problemIdx = (state.problemIdx + 1) % len;
+      }
       startSession();
     });
 
@@ -1206,7 +1358,7 @@
     });
 
     $("hintBtn").addEventListener("click", () => {
-      if (state.finished) return appendMessage("bot", "這題已經完成了喔！點「🎲 隨機出新題」繼續練吧！");
+      if (state.finished) return appendMessage("bot", "這題已經完成了喔！點「🎲 隨機出新題」繼續探險吧！");
       if (state.mode === "bug") {
         return appendMessage("bot", "小提示 🔍：想想本單元老師最常強調的「進位、對齊、順序、餘數或公式」，看看阿米哪一步違規了！");
       }
@@ -1218,19 +1370,18 @@
     });
 
     $("visualBtn").addEventListener("click", () => {
-      const p = state.mode === "guide" ? getCurrentProblem() : getUnitMeta().bugChallenge;
+      const p = state.mode === "guide" ? getCurrentProblem() : getUnitMeta(state.unitId).bugChallenge;
       const solved = runSolverConfig(p.solver);
-      if (state.unitId === "frac" && solved && solved.ok) {
-        const card = `<div class="tb-card"><div class="tb-head"><span>🍕 題目起點披薩視覺圖</span></div><div class="tb-inner">${R.renderFractionPizzaSvg(solved.w1, solved.n1, solved.den)}</div></div>`;
+      const uId = p.unitId || state.unitId;
+      if (uId === "frac" && solved && solved.ok) {
+        const card = `<div class="tb-card"><div class="tb-head"><span>🍕 題目起點披薩視覺圖</span></div><div class="tb-inner">${R.renderFractionPizzaSvg(solved.w1 || 0, solved.n1 || 0, solved.den || 4)}</div></div>`;
         appendMessage("bot", "阿米幫你畫出題目起點的切塊披薩圖 🍕！每一個完整圓都被平分成相同的等份喔。", card);
-      } else if (solved && solved.ok && (state.unitId === "area" || state.unitId === "angle")) {
-        appendMessage("bot", "這是這題的幾何觀念小提示：先區分「外框周長 vs 內部面積」或「每大格 30°／直角 90°／平角 180°」喔！✨");
       } else if (solved && solved.ok && solved.estTip) {
         appendMessage("bot", `估商視覺小幫手 🎯：${solved.estTip}`);
       } else if (solved && solved.ok && solved.ruleSummary) {
         appendMessage("bot", `對位小口訣 📍：${solved.ruleSummary}`);
       } else {
-        appendMessage("bot", "畫圖小秘訣 🎨：在草稿紙上把「要先算的部分」畫上底線，還沒算的數字乖乖照抄，就絕對不會寫錯順序！");
+        appendMessage("bot", "畫圖小秘訣 🎨：點下面「✏️ 草稿紙」把數字和圖形畫出來，答案就會清楚很多喔！");
       }
     });
 
@@ -1270,22 +1421,31 @@
       },
       onProgress(prog) {
         if (!prog) {
-          // Initialize cloud progress document on first sign-in
           syncProgressToCloud();
           return;
         }
         if (typeof prog.stars === "number") {
-          state.stars = Math.max(state.stars, prog.stars);
+          state.stars = prog.stars;
           $("starCount").textContent = state.stars;
         }
         if (typeof prog.solvedTotal === "number") {
           state.solvedTotal = Math.max(state.solvedTotal, prog.solvedTotal);
           $("solvedCount").textContent = state.solvedTotal;
         }
+        if (prog.dailyDate === todayStr()) {
+          state.dailyDate = prog.dailyDate;
+          state.dailyCount = Math.max(state.dailyCount, Number(prog.dailyCount) || 0);
+          state.dailyBonusClaimed = Boolean(prog.dailyBonusClaimed || state.dailyBonusClaimed);
+        }
+        if (Array.isArray(prog.unlockedItems)) {
+          state.unlockedItems = Array.from(new Set(["none", ...prog.unlockedItems]));
+        }
+        if (prog.equippedAccessory && state.unlockedItems.includes(prog.equippedAccessory)) {
+          state.equippedAccessory = prog.equippedAccessory;
+        }
         if (prog.publisher && PUBLISHER_UNITS[prog.publisher]) {
           state.publisher = prog.publisher;
           $("publisherSelect").value = prog.publisher;
-          updateBannerAndProgress();
         }
         if (prog.fontSize && FONT_SIZE_LABELS[prog.fontSize]) {
           applyFontSize(prog.fontSize, false);
@@ -1293,6 +1453,9 @@
         if (prog.theme === "dark" || prog.theme === "light") {
           applyTheme(prog.theme, false);
         }
+        renderMascotHeader();
+        renderDailyMission();
+        updateBannerAndProgress();
       },
       onError(err, label) {
         addTrace("雲端同步錯誤", `${label}: ${err.message}`, "err");
@@ -1303,11 +1466,26 @@
   async function init() {
     applyFontSize("large", false);
     applyTheme("light", false);
+    renderMascotHeader();
+    renderDailyMission();
+
+    scratchpadApi = Tools.initScratchpad({
+      canvasId: "scratchCanvas",
+      colorBtnsSelector: ".pen-dot",
+      eraserBtnId: "scratchEraserBtn",
+      undoBtnId: "scratchUndoBtn",
+      clearBtnId: "scratchClearBtn"
+    });
+
     setupBankManager();
     bindEvents();
     connectCloudSubscriptions();
     await loadQuestionsFromUrl("data/questions.json", true);
+
+    // Start in 🌈 Comprehensive Challenge with a fresh random problem!
+    state.activeDynamicProblem = drawNextRandomProblem();
     renderUnitTabs();
+    renderScopeFilterBar();
     renderInspectorTabs();
     renderBankStatsAndCustomList();
     renderWrongBook();

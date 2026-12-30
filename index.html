@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>阿米數學學伴｜台灣 108 課綱國小四年級數學教學機器人</title>
-  <meta name="description" content="符合台灣 108 課綱國小四年級現場教法的互動數學教學機器人，支援八大單元、無限隨機出題、課本直式視覺化與跨電腦帳號同步。" />
+  <meta name="description" content="符合台灣 108 課綱國小四年級現場教法的互動數學教學機器人，支援八大單元、43 種防重複動態出題、平板草稿紙、中文語音朗讀與帳號雲端同步。" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -13,26 +13,15 @@
     <header class="top-header">
       <div class="header-row">
         <div class="brand">
-          <div class="mascot-badge" aria-hidden="true">
-            <svg viewBox="0 0 64 64" width="42" height="42">
-              <circle cx="32" cy="34" r="22" fill="var(--primary)" opacity="0.16"/>
-              <path d="M16 26 C16 14, 48 14, 48 26 L50 44 C50 52, 42 56, 32 56 C22 56, 14 52, 14 44 Z" fill="var(--primary)"/>
-              <path d="M18 16 L24 22 L15 24 Z" fill="var(--primary)"/>
-              <path d="M46 16 L40 22 L49 24 Z" fill="var(--primary)"/>
-              <circle cx="24" cy="31" r="6.5" fill="#ffffff"/>
-              <circle cx="40" cy="31" r="6.5" fill="#ffffff"/>
-              <circle cx="25" cy="31" r="3" fill="#1e293b"/>
-              <circle cx="39" cy="31" r="3" fill="#1e293b"/>
-              <polygon points="32,34 28,39 36,39" fill="#fbbf24"/>
-              <path d="M23 45 Q32 51 41 45" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/>
-            </svg>
-          </div>
+          <button id="openWardrobeMascotBtn" class="mascot-badge" style="cursor:pointer" title="點阿米幫牠換裝！">
+            <span id="headerMascotSlot"></span>
+          </button>
           <div>
             <div class="brand-title-row">
               <h1>阿米數學學伴</h1>
-              <span class="pill-badge">台灣 108 課綱・小四八大單元</span>
+              <span class="pill-badge">台灣 108 課綱・小四全單元</span>
             </div>
-            <p class="brand-sub">符合小學現場教法（逐次減項・直式除法・帶分數借 1・小數對位・60 進位・概數・面積・角度）＋ 無限出題與帳號雲端同步</p>
+            <p class="brand-sub">43 種防重複題型・平板手寫草稿紙・中文語音唸題・每日 5 題探險任務與跨電腦帳號同步</p>
           </div>
         </div>
 
@@ -57,17 +46,18 @@
             <strong id="eyeTimer" class="math-mono">00:00</strong>
           </div>
 
+          <button id="wardrobeBtn" class="btn btn-secondary" title="用思考星解鎖並幫阿米換裝">🎩 阿米換裝</button>
           <button id="fontSizeBtn" class="btn" title="切換字體大小（大／特大／標準）">🔤 字體：大</button>
           <button id="themeToggleBtn" class="btn" title="切換淺色／深色主題">🌙 深色</button>
 
           <!-- Account Sign-In / Signed-In Bar -->
           <div id="authSignedOutBox" style="display:inline-flex;align-items:center;gap:6px">
-            <button id="signInBtn" class="btn btn-primary" title="使用 Google 帳號登入，跨電腦同步題庫、錯題本與學習紀錄">
+            <button id="signInBtn" class="btn btn-primary" title="使用 Google 帳號登入，跨電腦同步題庫、錯題本與造型進度">
               🔐 使用 Google 登入
             </button>
           </div>
           <div id="authSignedInBox" class="control-chip hidden">
-            <span id="userAccountLabel" style="font-weight:700;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+            <span id="userAccountLabel" style="font-weight:700;max-width:165px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
             <span style="color:var(--success);font-weight:700">● 已同步</span>
             <button id="signOutBtn" class="btn btn-sm" style="padding:2px 8px">登出</button>
           </div>
@@ -91,17 +81,35 @@
 
     <!-- Main 2-Column Workspace -->
     <main class="workspace-grid">
-      <!-- Left: Interactive Socratic Chat -->
+      <!-- Left: Interactive Socratic Chat + Daily Mission + Tablet Scratchpad -->
       <section class="panel" aria-label="互動數學教學對話室">
+        <!-- Daily 5-Question Adventure Mission Bar -->
+        <div class="mission-bar">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <strong>🎯 今日探險任務</strong>
+            <span id="missionStarsSlot" class="mission-stars" aria-label="今日完成進度">☆☆☆☆☆</span>
+            <span id="missionCountLabel" class="math-mono" style="font-weight:800;color:var(--secondary-fg)">0 / 5 題</span>
+          </div>
+          <button id="claimChestBtn" class="btn btn-sm btn-primary hidden">🎁 開啟今日寶箱 (+5⭐)</button>
+          <span id="missionDoneTag" class="hidden" style="color:var(--success);font-weight:800">🏆 今日任務已完成！</span>
+        </div>
+
+        <!-- Comprehensive Challenge Scope Picker (visible when unitId === 'all') -->
+        <div id="scopeFilterBar" class="scope-bar hidden">
+          <strong style="color:var(--primary)">🎯 考前範圍勾選：</strong>
+          <div id="scopeCheckboxes" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+        </div>
+
+        <!-- Current Problem Context Banner -->
         <div class="problem-banner">
           <div class="banner-left">
-            <span id="unitCodeBadge" class="code-tag">R-4-1</span>
-            <span id="unitMetaLabel" class="unit-meta">四上・整數四則</span>
+            <span id="unitCodeBadge" class="code-tag">ALL</span>
+            <span id="unitMetaLabel" class="unit-meta">🌈 八大單元綜合挑戰</span>
           </div>
           <div class="banner-actions">
-            <button id="randomProblemBtn" class="btn btn-primary btn-sm" title="由規則引擎即時產生一道全新題目">🎲 隨機出新題</button>
+            <button id="randomProblemBtn" class="btn btn-primary btn-sm" title="保證不重複抽出全新題型">🎲 隨機出新題</button>
             <button id="prevProblemBtn" class="btn btn-sm">上一題</button>
-            <span id="problemIndexText" class="math-mono" style="font-size:0.86rem;color:var(--text-muted)">1 / 2</span>
+            <span id="problemIndexText" class="math-mono" style="font-size:0.86rem;color:var(--text-muted)">🎲 綜合</span>
             <button id="nextProblemBtn" class="btn btn-sm">下一題</button>
             <button id="restartBtn" class="btn btn-sm" title="重新開始這一題">重來</button>
           </div>
@@ -109,14 +117,35 @@
 
         <div id="chatLog" class="chat-log"></div>
 
+        <!-- Collapsible Tablet Touch Scratchpad -->
+        <div id="scratchpadBox" class="scratchpad-wrap hidden">
+          <div class="scratchpad-toolbar">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <strong style="font-size:0.88rem">✏️ 平板草稿計算紙（支援手指／觸控筆）</strong>
+              <button type="button" class="pen-dot active-pen" data-pen-color="#1e293b" style="background:#1e293b" title="鉛筆黑"></button>
+              <button type="button" class="pen-dot" data-pen-color="#dc2626" style="background:#dc2626" title="重點紅"></button>
+              <button type="button" class="pen-dot" data-pen-color="#0284c7" style="background:#0284c7" title="對位藍"></button>
+              <button type="button" id="scratchEraserBtn" class="btn btn-sm">🧽 橡皮擦</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px">
+              <button type="button" id="scratchUndoBtn" class="btn btn-sm">↩️ 退一步</button>
+              <button type="button" id="scratchClearBtn" class="btn btn-sm">🗑️ 清除</button>
+              <button type="button" id="closeScratchBtn" class="btn btn-sm">收合</button>
+            </div>
+          </div>
+          <canvas id="scratchCanvas" class="scratch-canvas"></canvas>
+        </div>
+
         <div class="composer">
           <div id="quickChoices" class="quick-choices"></div>
 
           <div class="helper-bar">
             <div class="helper-btns">
-              <button id="hintBtn" class="btn btn-sm">💡 給點提示 (<span id="hintLevelTag">L1</span>)</button>
-              <button id="visualBtn" class="btn btn-sm">🎨 畫課本圖解</button>
-              <button id="cheatTestBtn" class="btn btn-sm" title="測試學生直接討答案時的防作弊護欄">😈 直接告訴我答案</button>
+              <button id="speakBtn" class="btn btn-sm btn-accent">🔊 唸題目</button>
+              <button id="toggleScratchBtn" class="btn btn-sm btn-secondary">✏️ 草稿紙</button>
+              <button id="hintBtn" class="btn btn-sm">💡 給提示 (<span id="hintLevelTag">L1</span>)</button>
+              <button id="visualBtn" class="btn btn-sm">🎨 圖解</button>
+              <button id="cheatTestBtn" class="btn btn-sm" title="測試學生直接討答案時的防作弊護欄">😈 討答案</button>
             </div>
             <span id="stepProgressLabel" class="math-mono" style="font-size:0.86rem;color:var(--text-muted)">步驟 1 / 3</span>
           </div>
@@ -143,47 +172,50 @@
           <button data-itab="rules" class="itab-btn">🛡️ 課綱監控</button>
         </div>
 
-        <!-- Tab 1: Question Bank Updater & Custom Question Creator -->
+        <!-- Tab 1: Question Bank Updater & All-Unit Auto Builder -->
         <div id="tabBank" class="itab-pane">
           <div class="stat-grid">
             <div class="stat-card">
               <div id="bankTotalCount" class="stat-val math-mono">0</div>
-              <div class="stat-lbl">目前總題庫數</div>
+              <div class="stat-lbl">精選＋自訂題</div>
             </div>
             <div class="stat-card">
               <div id="bankCustomCount" class="stat-val math-mono">0</div>
               <div class="stat-lbl">我的雲端自訂題</div>
             </div>
             <div class="stat-card">
-              <div class="stat-val math-mono">∞</div>
-              <div class="stat-lbl">隨機動態題型</div>
+              <div class="stat-val math-mono">43+</div>
+              <div class="stat-lbl">不重複變形題型</div>
             </div>
           </div>
 
-          <!-- Quick Add Form -->
+          <!-- Quick Add Form (All 8 units auto-builder + manual!) -->
           <div class="form-box">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-              <strong style="font-size:0.94rem">➕ 快速新增練習題（自動同步到你的帳號）</strong>
+              <strong style="font-size:0.94rem">➕ 快速新增練習題（全 8 單元自動產生步驟）</strong>
               <select id="addModeSelect" class="field-select" style="width:auto;padding:4px 8px;font-size:0.86rem">
-                <option value="auto-mixed">自動拆解四則算式（推薦）</option>
-                <option value="manual">自訂任意單元題目</option>
+                <option value="auto">自動拆解產生步驟（8 單元）</option>
+                <option value="manual">自由問答模式</option>
               </select>
             </div>
 
-            <div id="addFormAutoMixed" style="display:flex;flex-direction:column;gap:8px">
-              <div class="field-group">
-                <label class="field-label" for="addAutoTitle">題目標題</label>
-                <input id="addAutoTitle" class="field-input" placeholder="例如：買珍奶找零錢" maxlength="120" />
+            <div id="addFormAuto" style="display:flex;flex-direction:column;gap:8px">
+              <div class="inline-fields">
+                <select id="addAutoUnit" class="field-select" style="flex:1">
+                  <option value="mixed">四則與併式</option>
+                  <option value="div">二位數除法</option>
+                  <option value="frac">帶分數加減</option>
+                  <option value="dec">二位小數直式</option>
+                  <option value="time">時間 60 進位</option>
+                  <option value="approx">大數與概數</option>
+                  <option value="area">周長與面積</option>
+                  <option value="angle">角度與旋轉角</option>
+                </select>
+                <input id="addAutoTitle" class="field-input" style="flex:1.4" placeholder="題目標題（選填）" maxlength="120" />
               </div>
-              <div class="field-group">
-                <label class="field-label" for="addAutoStory">應用題情境（選填）</label>
-                <textarea id="addAutoStory" class="field-textarea" rows="2" placeholder="例如：小明帶 200 元買 3 杯每杯 45 元的珍奶，還剩多少元？" maxlength="600"></textarea>
-              </div>
-              <div class="field-group">
-                <label class="field-label" for="addAutoExpr">標準四則算式（系統自動拆解成逐次減項多步驟引導！）</label>
-                <input id="addAutoExpr" class="field-input math-mono" placeholder="例如：200 - 45 × 3 或 (36 + 24) ÷ 5" maxlength="120" />
-              </div>
-              <button id="addAutoBtn" class="btn btn-primary">✨ 產生引導步驟並存入我的帳號</button>
+              <textarea id="addAutoStory" class="field-textarea" rows="2" placeholder="應用題情境故事（選填，不填會自動產生標準計算題）" maxlength="600"></textarea>
+              <div id="addAutoDynamicFields"></div>
+              <button id="addAutoBtn" class="btn btn-primary">✨ 自動產生引導步驟並存入我的帳號</button>
             </div>
 
             <div id="addFormManual" class="hidden" style="display:flex;flex-direction:column;gap:8px">
@@ -200,13 +232,13 @@
                 </select>
                 <input id="addManTitle" class="field-input" style="flex:1.4" placeholder="題目標題" maxlength="120" />
               </div>
-              <textarea id="addManStory" class="field-textarea" rows="2" placeholder="輸入題目內容（例如：一個正方形邊長 9 公分，周長是多少公分？）" maxlength="600"></textarea>
+              <textarea id="addManStory" class="field-textarea" rows="2" placeholder="輸入題目內容" maxlength="600"></textarea>
               <div class="inline-fields">
-                <input id="addManAns" class="field-input" style="flex:1" placeholder="正確答案（如 36）" maxlength="80" />
-                <input id="addManW1" class="field-input" style="flex:1" placeholder="干擾選項 1（如 81）" maxlength="80" />
-                <input id="addManW2" class="field-input" style="flex:1" placeholder="干擾選項 2（如 18）" maxlength="80" />
+                <input id="addManAns" class="field-input" style="flex:1" placeholder="正確答案" maxlength="80" />
+                <input id="addManW1" class="field-input" style="flex:1" placeholder="干擾選項 1" maxlength="80" />
+                <input id="addManW2" class="field-input" style="flex:1" placeholder="干擾選項 2" maxlength="80" />
               </div>
-              <input id="addManHint" class="field-input" placeholder="L1 引導提示（例如：正方形有 4 條一樣長的邊喔！）" maxlength="200" />
+              <input id="addManHint" class="field-input" placeholder="L1 引導提示" maxlength="200" />
               <button id="addManBtn" class="btn btn-primary">➕ 存入我的帳號題庫</button>
             </div>
 
@@ -216,9 +248,6 @@
           <!-- JSON Import / Export -->
           <div class="form-box">
             <strong style="font-size:0.94rem">🔄 題庫 JSON 備份與批次匯入</strong>
-            <p style="margin:0;font-size:0.86rem;color:var(--text-muted)">
-              登入 Google 帳號後，你在任何電腦新增或匯入的題目都會自動同步；也可以匯出 JSON 備份檔分享給其他老師。
-            </p>
             <div style="display:flex;flex-wrap:wrap;gap:6px">
               <button id="exportJsonBtn" class="btn btn-sm">⬇️ 匯出題庫 JSON</button>
               <label class="btn btn-sm" style="cursor:pointer">
@@ -235,7 +264,6 @@
             <div id="syncFeedback"></div>
           </div>
 
-          <!-- List of Custom Questions -->
           <div class="field-group">
             <strong style="font-size:0.94rem">📋 我的雲端自訂題目</strong>
             <div id="customQuestionsList" style="display:flex;flex-direction:column;gap:6px"></div>
@@ -247,7 +275,7 @@
           <div>
             <strong style="font-size:1rem">實測「台灣小四運算引擎」</strong>
             <p style="margin:4px 0 0;font-size:0.86rem;color:var(--text-muted)">
-              輸入任意算式立即產生台灣課本標準直式／圖解卡；輸入超綱內容（負數、未知數 x、小數 × 小數）會即時觸發課綱護欄！
+              輸入任意算式立即產生課本標準直式／圖解卡；輸入超綱內容（負數、未知數 x、小數 × 小數）會即時攔截！
             </p>
           </div>
           <div id="solverTypeBtns" style="display:flex;flex-wrap:wrap;gap:6px">
@@ -270,7 +298,7 @@
           <div>
             <strong style="font-size:1rem">📕 智慧錯題複習本</strong>
             <p style="margin:4px 0 0;font-size:0.86rem;color:var(--text-muted)">
-              登入 Google 帳號後，練習時卡關或命中常見迷思的題目會自動同步收錄在你的帳號中，換電腦也能繼續複習！
+              登入 Google 帳號後，練習時卡關或命中常見迷思的題目會自動同步收錄，平板與電腦都能繼續複習！
             </p>
           </div>
           <div id="wrongBookList" style="display:flex;flex-direction:column;gap:8px"></div>
@@ -298,10 +326,29 @@
     </main>
   </div>
 
+  <!-- Ami Costume Wardrobe Modal -->
+  <div id="wardrobeModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="wardrobeTitle">
+    <div class="modal-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <div>
+          <h2 id="wardrobeTitle" style="margin:0;font-size:1.15rem">🎩 阿米造型衣櫃</h2>
+          <p style="margin:2px 0 0;font-size:0.85rem;color:var(--text-muted)">練習數學、勇敢再試或完成每日 5 題任務就能賺思考星，幫阿米換上可愛造型！</p>
+        </div>
+        <button id="closeWardrobeBtn" class="btn btn-sm">✕ 關閉</button>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;background:var(--surface-alt);border:1px solid var(--border);border-radius:12px;padding:10px 14px">
+        <span>目前擁有思考星：</span>
+        <strong id="wardrobeStarsDisplay" class="math-mono" style="font-size:1.2rem;color:var(--primary)">⭐ 0</strong>
+      </div>
+      <div id="wardrobeGrid" class="wardrobe-grid"></div>
+    </div>
+  </div>
+
   <script src="js/firebase-bundle.js"></script>
   <script src="js/solver.js"></script>
   <script src="js/renderers.js"></script>
   <script src="js/generator.js"></script>
+  <script src="js/scratchpad.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
