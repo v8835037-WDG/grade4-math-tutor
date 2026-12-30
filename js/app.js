@@ -330,7 +330,27 @@
   }
 
   async function triggerGoogleSignIn() {
-    const res = await Cloud.signInWithGoogle();
+    if (!Cloud || typeof Cloud.signInWithGoogle !== "function") {
+      showAuthAlert("登入模組尚未載入完成，請重新整理頁面後再試一次。");
+      return { ok: false };
+    }
+    const btn = $("signInBtn");
+    const origText = btn ? btn.textContent : "";
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "⏳ 開啟 Google 登入...";
+    }
+    let res;
+    try {
+      res = await Cloud.signInWithGoogle();
+    } catch (err) {
+      res = { ok: false, message: err instanceof Error ? err.message : String(err) };
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = origText || "🔐 使用 Google 登入";
+      }
+    }
     if (res && res.redirected) return res;
     if (res && res.ok) {
       showAuthAlert("");
@@ -339,11 +359,13 @@
     }
     if (res && res.needsStandalone) {
       showAuthAlert(
-        `若登入視窗被瀏覽器或預覽框阻擋，請點此連結在新分頁開啟並登入 Google：` +
+        `若登入視窗被平板或瀏覽器阻擋，請改用 Safari／Chrome 開啟，或點此連結在新分頁登入：` +
         `<a href="${S.escapeHtml(res.standaloneUrl)}" target="_blank" rel="noopener noreferrer" style="font-weight:800;color:var(--primary);text-decoration:underline;margin-left:6px">Open in Browser to Sign In（在新分頁開啟以登入）</a>`
       );
+      $("authAlertBanner").scrollIntoView({ behavior: "smooth", block: "nearest" });
     } else if (res && res.message) {
       showAuthAlert(`登入未完成：${S.escapeHtml(res.message)}`);
+      $("authAlertBanner").scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
     return res;
   }

@@ -4,7 +4,7 @@
   "description": "台灣 108 課綱國小四年級數學教學機器人（支援 Google 帳號跨電腦雲端同步）",
   "main": "server.js",
   "scripts": {
-    "build": "bun build src/firebase-client.js --outfile=js/firebase-bundle.js --target=browser --minify",
+    "build": "bun build src/firebase-client.js --outfile=js/firebase-bundle.js --target=browser --format=iife --minify",
     "start": "node server.js"
   },
   "dependencies": {
